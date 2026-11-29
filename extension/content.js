@@ -1,37 +1,7 @@
 (function () {
-  const v2 = {
-    hogQR: function (v3, v5, v6) {
-      return v3(v5, v6);
-    },
-    RcuRg: function (v7, v8) {
-      return v7 + v8;
-    },
-    VUFAt: function (v9, v10) {
-      return v9 + v10;
-    },
-    aKZHb: function (v11, v12) {
-      return v11(v12);
-    },
-    IgBeb: "no id",
-    tlcIx: function (v13, v14) {
-      return v13 === v14;
-    },
-    Izxos: function (v15, v16) {
-      return v15 !== v16;
-    },
-    rXXKe: function (v17, v18) {
-      return v17 !== v18;
-    },
-    rDlQc: "message"
-  };
   var v19 = {};
   var v20 = 0;
   window.__lovDlAudio__ = function (v21) {
-    const v22 = {
-      LrMLk: function (v23, v24) {
-        return v23(v24);
-      }
-    };
     return new Promise(function (v25, v26) {
       if (!v21) {
         return v26(new Error("no id"));
@@ -82,7 +52,8 @@
   // (JID / @lid), read from WhatsApp's React internals. This is the only stable
   // identity when message ids are bare hex, so it lets the collector keep two
   // same-name contacts (e.g. two "Hammad"s) in separate conversations.
-  var __aidReqs = {}, __aidSeq = 0;
+  var __aidReqs = {},
+    __aidSeq = 0;
   window.addEventListener("message", function (ev) {
     if (ev.source !== window || !ev.data || ev.data.source !== "lov-wa-active-chat-response") return;
     var h = __aidReqs[ev.data.reqId];
@@ -93,655 +64,27 @@
   });
   window.__wceRequestActiveChatId = function () {
     return new Promise(function (resolve) {
-      var id = "aid_" + (++__aidSeq) + "_" + Date.now();
-      var t = setTimeout(function () { delete __aidReqs[id]; resolve(null); }, 1000);
-      __aidReqs[id] = { resolve: resolve, t: t };
-      window.postMessage({ source: "lov-wa-active-chat-request", reqId: id }, "*");
+      var id = "aid_" + ++__aidSeq + "_" + Date.now();
+      var t = setTimeout(function () {
+        delete __aidReqs[id];
+        resolve(null);
+      }, 1000);
+      __aidReqs[id] = {
+        resolve: resolve,
+        t: t
+      };
+      window.postMessage({
+        source: "lov-wa-active-chat-request",
+        reqId: id
+      }, "*");
     });
   };
 })();
 (function () {
-  const v34 = {
-    GLSlD: function (v35, v36) {
-      return v35 > v36;
-    },
-    McqSu: function (v37, v38) {
-      return v37 !== v38;
-    },
-    oXcAz: "cjBdi",
-    kNbLP: function (v39, v40) {
-      return v39 !== v40;
-    },
-    ktjjj: function (v41, v42) {
-      return v41 < v42;
-    },
-    KoEyL: function (v43, v44) {
-      return v43 !== v44;
-    },
-    FrwhZ: function (v45, v46) {
-      return v45(v46);
-    },
-    vOtFg: function (v47, v48) {
-      return v47 < v48;
-    },
-    zQcge: function (v49, v50) {
-      return v49 === v50;
-    },
-    FrPLo: "en-ca",
-    qQgFQ: "MDY",
-    BHfkb: "DMY",
-    JhLrg: function (v51) {
-      return v51();
-    },
-    fDncl: function (v52, v53) {
-      return v52 instanceof v53;
-    },
-    eAGtB: "oApZS",
-    zlikt: function (v54, v55) {
-      return v54 < v55;
-    },
-    GRTUM: function (v56, v57) {
-      return v56 <= v57;
-    },
-    PAbap: function (v58, v59) {
-      return v58 !== v59;
-    },
-    tDcMc: "nnxiY",
-    Froou: function (v60, v61) {
-      return v60 > v61;
-    },
-    kBZTy: "HvUmp",
-    OokYd: function (v62, v63) {
-      return v62 || v63;
-    },
-    UILIM: function (v64, v65) {
-      return v64 + v65;
-    },
-    bmbkM: function (v66, v67) {
-      return v66 * v67;
-    },
-    WRxKm: function (v68, v69, v70) {
-      return v68(v69, v70);
-    },
-    AGZYo: function (v71, v72) {
-      return v71 !== v72;
-    },
-    QFyae: "qZgQD",
-    SLviy: function (v73, v74) {
-      return v73 * v74;
-    },
-    dCmVn: function (v75, v76) {
-      return v75(v76);
-    },
-    tHdCy: "cFKPI",
-    bzsyG: "YziEY",
-    cFYTd: function (v77, v78) {
-      return v77 > v78;
-    },
-    HNGku: function (v79, v80) {
-      return v79 !== v80;
-    },
-    quUdg: "SNdSW",
-    mMwKJ: "sXENJ",
-    uWfKH: function (v81, v82, v83) {
-      return v81(v82, v83);
-    },
-    tRAEq: function (v84, v85) {
-      return v84(v85);
-    },
-    KeZlG: "apFzV",
-    cwmJc: function (v86, v87, v88, v89) {
-      return v86(v87, v88, v89);
-    },
-    NGXBZ: function (v90, v91) {
-      return v90 === v91;
-    },
-    AAJED: "Iunrx",
-    tOzXi: function (v92, v93) {
-      return v92(v93);
-    },
-    xTYIH: function (v94, v95) {
-      return v94 === v95;
-    },
-    IiXwP: "WVMDM",
-    isSfA: function (v96, v97) {
-      return v96 > v97;
-    },
-    KQhlm: function (v98, v99) {
-      return v98 > v99;
-    },
-    wvXHO: function (v100, v101) {
-      return v100 !== v101;
-    },
-    phPGp: function (v102, v103) {
-      return v102(v103);
-    },
-    odTNi: "bGHOx",
-    OGLRJ: "yJAMd",
-    UWkNf: function (v104, v105) {
-      return v104(v105);
-    },
-    mvVWA: "TtwBs",
-    JuDLZ: "UYlXL",
-    yDYHC: function (v106, v107) {
-      return v106(v107);
-    },
-    pCUZW: function (v108, v109) {
-      return v108(v109);
-    },
-    SGiCk: function (v110, v111) {
-      return v110(v111);
-    },
-    Boloq: function (v112, v113) {
-      return v112 !== v113;
-    },
-    xIyZB: "CbUCY",
-    jAOTo: function (v114, v115) {
-      return v114 > v115;
-    },
-    lXwBe: function (v116, v117) {
-      return v116 + v117;
-    },
-    pZIYF: "pzUnj",
-    jWrlc: function (v118, v119) {
-      return v118(v119);
-    },
-    mShXK: function (v120, v121) {
-      return v120(v121);
-    },
-    aQTus: function (v122, v123) {
-      return v122 < v123;
-    },
-    LFTod: "CWmBN",
-    bMXTe: "ysbCp",
-    KeyHz: function (v124, v125) {
-      return v124(v125);
-    },
-    JadmS: function (v126, v127) {
-      return v126 - v127;
-    },
-    jLlIS: function (v128, v129) {
-      return v128 >= v129;
-    },
-    nDhSZ: function (v130, v131) {
-      return v130 * v131;
-    },
-    lMnEV: function (v132, v133) {
-      return v132(v133);
-    },
-    xOVql: "EIPTW",
-    mPKqb: function (v134, v135) {
-      return v134 >= v135;
-    },
-    CGmjs: function (v136, v137) {
-      return v136 > v137;
-    },
-    zVWtP: function (v138, v139) {
-      return v138(v139);
-    },
-    qVCLC: function (v140) {
-      return v140();
-    },
-    qbyCV: function (v141, v142, v143) {
-      return v141(v142, v143);
-    },
-    bFZph: function (v144) {
-      return v144();
-    },
-    ilRYs: function (v145, v146) {
-      return v145(v146);
-    },
-    zNXZd: function (v147, v148) {
-      return v147(v148);
-    },
-    aFvGj: function (v149, v150, v151) {
-      return v149(v150, v151);
-    },
-    EaCHP: function (v152) {
-      return v152();
-    },
-    NBkNF: function (v153, v154) {
-      return v153 !== v154;
-    },
-    ltFkT: "uAevc",
-    qZZhG: function (v155, v156) {
-      return v155 - v156;
-    },
-    WRqrt: function (v157) {
-      return v157();
-    },
-    hKpCg: function (v158) {
-      return v158();
-    },
-    KjBnk: function (v159, v160) {
-      return v159 >= v160;
-    },
-    PNfYS: function (v161) {
-      return v161();
-    },
-    pGBiZ: function (v162, v163) {
-      return v162 > v163;
-    },
-    Ksapf: "IJLEM",
-    RLpxB: function (v164, v165) {
-      return v164(v165);
-    },
-    TaGeo: function (v166, v167) {
-      return v166(v167);
-    },
-    fEeTW: function (v168, v169) {
-      return v168(v169);
-    },
-    KnTtI: function (v170, v171) {
-      return v170 && v171;
-    },
-    twnpO: function (v172, v173) {
-      return v172(v173);
-    },
-    OkUPZ: function (v174, v175, v176) {
-      return v174(v175, v176);
-    },
-    GgmjW: function (v177, v178) {
-      return v177(v178);
-    },
-    utNLC: "last 24 hours",
-    uCAfe: function (v179, v180) {
-      return v179 + v180;
-    },
-    jMnsR: "last ",
-    hXQTg: " days",
-    bWRPi: function (v181, v182, v183) {
-      return v181(v182, v183);
-    },
-    idlkR: function (v184, v185) {
-      return v184 != v185;
-    },
-    noyiY: function (v186, v187) {
-      return v186 === v187;
-    },
-    HQlgA: "ngZON",
-    BweDv: function (v188, v189) {
-      return v188 / v189;
-    },
-    zclna: function (v190, v191) {
-      return v190 % v191;
-    },
-    zPDXk: function (v192, v193) {
-      return v192 >= v193;
-    },
-    DcASG: function (v194, v195) {
-      return v194(v195);
-    },
-    XhGMW: function (v196, v197, v198) {
-      return v196(v197, v198);
-    },
-    OPzqj: function (v199, v200) {
-      return v199 !== v200;
-    },
-    YNVRY: "tpcwW",
-    AFkHh: function (v201, v202, v203) {
-      return v201(v202, v203);
-    },
-    KlHvm: "lov-wa-store",
-    bDqIe: "message",
-    QJYnC: function (v204, v205) {
-      return v204 === v205;
-    },
-    ZalZE: "pYJQG",
-    bMpGP: function (v206, v207) {
-      return v206 === v207;
-    },
-    rkRlY: function (v208, v209) {
-      return v208(v209);
-    },
-    WITES: function (v210) {
-      return v210();
-    },
-    hrbDf: function (v211, v212) {
-      return v211 >= v212;
-    },
-    UDWVG: "PxiaG",
-    HWshn: "VtgMO",
-    vecKT: function (v213) {
-      return v213();
-    },
-    TLqtp: function (v214) {
-      return v214();
-    },
-    aXrxQ: "AgoUd",
-    anBSY: function (v215, v216) {
-      return v215 + v216;
-    },
-    ArWFM: function (v217) {
-      return v217();
-    },
-    eIjKV: function (v218, v219) {
-      return v218 < v219;
-    },
-    xmnGW: function (v220) {
-      return v220();
-    },
-    Lwpql: function (v221, v222) {
-      return v221 !== v222;
-    },
-    iBGus: "CLzKQ",
-    lgPzX: "kKyGj",
-    ZJPCD: function (v223) {
-      return v223();
-    },
-    TpFLf: function (v224) {
-      return v224();
-    },
-    FqeSY: function (v225, v226) {
-      return v225(v226);
-    },
-    USrqY: "VExEw",
-    EzElV: function (v227, v228) {
-      return v227 <= v228;
-    },
-    gDdKS: "WTvqP",
-    kWhxi: function (v229, v230) {
-      return v229 > v230;
-    },
-    ORtBl: function (v231) {
-      return v231();
-    },
-    FxVbF: "tFGhZ",
-    CRpgw: function (v232, v233) {
-      return v232 !== v233;
-    },
-    ZzsqW: "BZFod",
-    QHuRI: function (v234, v235) {
-      return v234(v235);
-    },
-    zCmst: function (v236) {
-      return v236();
-    },
-    JNLIF: function (v237, v238, v239) {
-      return v237(v238, v239);
-    },
-    yfLCD: function (v240, v241, v242, v243, v244) {
-      return v240(v241, v242, v243, v244);
-    },
-    dTLNf: function (v245, v246) {
-      return v245 - v246;
-    },
-    QdJte: function (v247, v248, v249) {
-      return v247(v248, v249);
-    },
-    AjEfO: function (v250, v251) {
-      return v250(v251);
-    },
-    NwLDZ: "ctINx",
-    XHXep: "CxrfC",
-    zHNlc: function (v252, v253) {
-      return v252(v253);
-    },
-    SrSgX: function (v254, v255) {
-      return v254(v255);
-    },
-    xpUHm: "yamQx",
-    Btxlf: function (v256, v257) {
-      return v256 > v257;
-    },
-    jBluS: function (v258, v259) {
-      return v258 > v259;
-    },
-    WhsEL: "eDGZB",
-    lYiSy: function (v260, v261) {
-      return v260 === v261;
-    },
-    LgFOK: function (v262, v263) {
-      return v262(v263);
-    },
-    KktCX: "xncfQ",
-    TYWWj: function (v264, v265) {
-      return v264 > v265;
-    },
-    qHuyB: function (v266, v267) {
-      return v266 + v267;
-    },
-    qXnOn: function (v268, v269, v270) {
-      return v268(v269, v270);
-    },
-    ofBDG: function (v271, v272) {
-      return v271 === v272;
-    },
-    EjEsM: function (v273, v274) {
-      return v273(v274);
-    },
-    HgTvI: function (v275, v276) {
-      return v275(v276);
-    },
-    DTnMn: function (v277, v278) {
-      return v277 !== v278;
-    },
-    qAXJt: "vHBpq",
-    GYRhv: function (v279, v280, v281) {
-      return v279(v280, v281);
-    },
-    PJmEK: function (v282, v283, v284) {
-      return v282(v283, v284);
-    },
-    cFAEQ: function (v285, v286) {
-      return v285 < v286;
-    },
-    jaOSl: function (v287, v288) {
-      return v287 < v288;
-    },
-    iHyFi: "CUTMH",
-    RavEN: function (v289, v290) {
-      return v289(v290);
-    },
-    kUQPa: function (v291, v292) {
-      return v291 + v292;
-    },
-    dujfI: function (v293, v294, v295) {
-      return v293(v294, v295);
-    },
-    wTQXa: function (v296, v297) {
-      return v296(v297);
-    },
-    zzbAq: function (v298, v299) {
-      return v298 === v299;
-    },
-    BxyhX: "GUYrJ",
-    ycQfd: function (v300, v301, v302) {
-      return v300(v301, v302);
-    },
-    mpkDd: function (v303, v304, v305, v306) {
-      return v303(v304, v305, v306);
-    },
-    wdLEW: function (v307, v308, v309) {
-      return v307(v308, v309);
-    },
-    APvKW: function (v310, v311, v312) {
-      return v310(v311, v312);
-    },
-    LhOCs: function (v313, v314, v315) {
-      return v313(v314, v315);
-    },
-    eaZgO: function (v316, v317) {
-      return v316(v317);
-    },
-    OUtNk: function (v318, v319, v320, v321) {
-      return v318(v319, v320, v321);
-    },
-    ZWbGM: function (v322, v323) {
-      return v322(v323);
-    },
-    VASyG: function (v324, v325, v326) {
-      return v324(v325, v326);
-    },
-    nonOv: function (v327, v328, v329) {
-      return v327(v328, v329);
-    },
-    ACXud: function (v330, v331) {
-      return v330(v331);
-    },
-    xDGpK: function (v332, v333) {
-      return v332 <= v333;
-    },
-    hkgai: "lov-wa-audio-response",
-    vlvbU: "MknFd",
-    VENhH: "en-us",
-    KNjLp: function (v334, v335, v336) {
-      return v334(v335, v336);
-    },
-    eEFOz: function (v337, v338) {
-      return v337 > v338;
-    },
-    wkMWv: "2|5|3|7|8|4|0|1|6",
-    SDlYN: "BBzgH",
-    ieBva: function (v339) {
-      return v339();
-    },
-    OTmOl: function (v340, v341) {
-      return v340 === v341;
-    },
-    ubwrp: "robqh",
-    tDMkD: function (v342, v343) {
-      return v342(v343);
-    },
-    KFpzW: function (v344, v345) {
-      return v344(v345);
-    },
-    opOfC: function (v346, v347) {
-      return v346(v347);
-    },
-    OwbKX: function (v348, v349) {
-      return v348(v349);
-    },
-    GDoKX: function (v350, v351) {
-      return v350 - v351;
-    },
-    wkEZk: function (v352, v353) {
-      return v352 <= v353;
-    },
-    Tpksz: function (v354, v355, v356) {
-      return v354(v355, v356);
-    },
-    fbWOq: "StKCF",
-    eKYxA: function (v357, v358) {
-      return v357 === v358;
-    },
-    pmjpc: "CKqsa",
-    wHQMP: function (v359, v360) {
-      return v359(v360);
-    },
-    HyFIk: function (v361, v362) {
-      return v361 === v362;
-    },
-    DWgvy: "CGhxE",
-    GKVMx: function (v363, v364) {
-      return v363(v364);
-    },
-    finoc: function (v365, v366) {
-      return v365(v366);
-    },
-    HRSuR: function (v367, v368) {
-      return v367 < v368;
-    },
-    jRLwI: function (v369, v370) {
-      return v369 != v370;
-    },
-    hXmdw: function (v371, v372) {
-      return v371 > v372;
-    },
-    TxSyf: "AUEFL",
-    GqcUw: function (v373, v374) {
-      return v373(v374);
-    },
-    dsmbw: function (v375, v376) {
-      return v375 === v376;
-    },
-    UreHc: "dcPsZ",
-    Matpo: "wnJfP",
-    XsjCQ: function (v377, v378) {
-      return v377(v378);
-    },
-    qOqtr: function (v379, v380) {
-      return v379 > v380;
-    },
-    IRAfK: function (v381, v382) {
-      return v381 + v382;
-    },
-    dxkld: function (v383, v384) {
-      return v383 === v384;
-    },
-    gJgTQ: function (v385, v386) {
-      return v385(v386);
-    },
-    pNxeO: function (v387, v388) {
-      return v387 > v388;
-    },
-    eDDRl: "NAYrE",
-    YPMvM: function (v389, v390) {
-      return v389(v390);
-    },
-    WkCJA: function (v391, v392) {
-      return v391 < v392;
-    },
-    DRxLY: function (v393, v394) {
-      return v393 != v394;
-    },
-    wqbhe: function (v395, v396) {
-      return v395 <= v396;
-    },
-    MkWZB: "TVIGr",
-    PuoXw: function (v397, v398) {
-      return v397(v398);
-    },
-    kiFjd: function (v399, v400) {
-      return v399 instanceof v400;
-    },
-    uBsID: function (v401, v402) {
-      return v401(v402);
-    },
-    Vrcre: function (v403, v404) {
-      return v403 + v404;
-    },
-    Ddolt: function (v405, v406) {
-      return v405 === v406;
-    },
-    QTRQU: function (v407, v408) {
-      return v407(v408);
-    },
-    dugXR: function (v409, v410) {
-      return v409(v410);
-    },
-    lrTdr: "wzKoy",
-    ikpvL: function (v411, v412) {
-      return v411(v412);
-    },
-    hptwH: function (v413, v414) {
-      return v413 instanceof v414;
-    },
-    fhtBg: "DzSIP",
-    xhHDL: function (v415, v416, v417) {
-      return v415(v416, v417);
-    },
-    KHuoD: function (v418, v419) {
-      return v418 !== v419;
-    },
-    gjXOT: function (v420, v421) {
-      return v420 !== v421;
-    },
-    cMmwK: "aYMRL",
-    xvNtJ: function (v422, v423) {
-      return v422(v423);
-    },
-    rcyYi: "lov-wa-store-request"
-  };
   var v424 = new Map();
   var v425 = new Map();
   try {
     window.addEventListener("message", function (v426) {
-      const v427 = {
-        WFZbQ: function (v428, v429) {
-          return v428 > v429;
-        }
-      };
       if (v426.source !== window || !v426.data || v426.data.source !== "lov-wa-store" || !Array.isArray(v426.data.chats)) {
         return;
       }
@@ -777,7 +120,7 @@
     deleted: "<message deleted>",
     unknown: "<attachment omitted>"
   };
-  function v436(v437) {
+  function detectDateOrder(v437) {
     // WCE-PATCH (A3): decide once per chat and cache. The original recomputed
     // from whatever subset it was handed, so different calls could disagree
     // about the same chat.
@@ -860,7 +203,7 @@
       return v458;
     }
   }
-  function v459(v460) {
+  function parseClockMinutes(v460) {
     let v461 = v460.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
     if (!v461) {
       return null;
@@ -923,7 +266,7 @@
   // this is exactly the previous v459(stamp || innerText) behavior; only
   // voice/audio/call gain the duration-safe clock preference.
   function __csrMsgMins(media, stamp, row, mediaDuration) {
-    var src = stamp || (row && row.innerText) || "";
+    var src = stamp || row && row.innerText || "";
     if (media === "voice" || media === "audio" || media === "call") {
       var clock = __csrClockMins(src);
       if (clock != null) {
@@ -933,7 +276,7 @@
         src = __csrStripDuration(src, mediaDuration);
       }
     }
-    return v459(src);
+    return parseClockMinutes(src);
   }
   // CSR: Voices carry no data-pre-plain-text timestamp and no text, so the
   // synthetic de-dup key (timestamp|sender|dir|message|voice|) is identical for
@@ -952,11 +295,6 @@
     return baseKey + "|" + (minutes != null ? minutes : "") + "|" + (mediaDuration || "") + "|" + (durationSeconds != null ? durationSeconds : "");
   }
   function v465(v466) {
-    const v467 = {
-      OHWeG: function (v468, v469, v470) {
-        return v468(v469, v470);
-      }
-    };
     let v471 = v466.match(/^(\d{1,2}):(\d{2})$/);
     if (v471) {
       return Number(v471[1]) * 60 + Number(v471[2]);
@@ -1027,25 +365,6 @@
   }
   var v498 = "=".repeat(48);
   function v499(v500, v501) {
-    const v502 = {
-      fphXi: function (v503, v504) {
-        return v503 || v504;
-      },
-      nFLpd: "DMY",
-      dmHAL: function (v505, v506) {
-        return v505 === v506;
-      },
-      cCjpH: "MDY",
-      HmrEn: function (v507, v508) {
-        return v507(v508);
-      },
-      CEyNZ: function (v509, v510) {
-        return v509 > v510;
-      },
-      LDrmu: function (v511, v512) {
-        return v511 + v512;
-      }
-    };
     return v500.map(v513 => {
       let v514 = v488(v513, v501).map(v515 => v482(v515, v501)).filter(v516 => v516.length > 0);
       return v498 + "\nCHAT: " + v513.title + "\n" + v498 + "\n\n" + v514.join("\n");
@@ -1215,29 +534,9 @@
     return false;
   }
   function v582(v583) {
-    const v584 = {
-      YbXHK: function (v585, v586, v587) {
-        return v585(v586, v587);
-      },
-      RGXVF: function (v588, v589) {
-        return v588(v589);
-      },
-      SLOOj: function (v590, v591) {
-        return v590 === v591;
-      },
-      LIhEs: "bGHOx"
-    };
     let v592 = new Set();
     v583.querySelectorAll("[aria-label]").forEach(v593 => {
-      const v594 = {
-        cVotQ: function (v595, v596, v597) {
-          return v595(v596, v597);
-        },
-        MgIcs: function (v598, v599) {
-          return v584.RGXVF(v598, v599);
-        }
-      };
-      if (v584.SLOOj("gAjoj", "bGHOx")) {
+      if ("gAjoj" === "bGHOx") {
         if (v600.system && !v601.includeSystemMessages) {
           return "";
         }
@@ -1271,11 +570,6 @@
     return Array.from(v592);
   }
   function v624(v625) {
-    const v626 = {
-      TtzlJ: function (v627, v628) {
-        return v627(v628);
-      }
-    };
     for (let v629 of v559()) {
       let v630 = v565(v629);
       if (!!v630 && !v625.has(v630)) {
@@ -1302,15 +596,6 @@
     } catch (v638) {}
   }
   function v639(v640) {
-    const v641 = {
-      wuVdA: function (v642, v643) {
-        return v642(v643);
-      },
-      lpOpd: function (v644, v645) {
-        return v644 !== v645;
-      },
-      NxpdX: "lov-wa-store"
-    };
     if (v640.scrollHeight > v640.clientHeight + 20) {
       return v640;
     } else {
@@ -1414,10 +699,10 @@
           });
         }
       }
-      return v436(samples);
+      return detectDateOrder(samples);
     } catch (e) {
       try {
-        return v436([]);
+        return detectDateOrder([]);
       } catch (e2) {
         return "DMY";
       }
@@ -1646,24 +931,6 @@
     }
   }
   async function v665(v666) {
-    const v667 = {
-      YGnXM: "EIPTW",
-      NTDzx: function (v668, v669) {
-        return v668(v669);
-      },
-      xWLMf: function (v670) {
-        return v670();
-      },
-      QIIlt: function (v671, v672) {
-        return v671 >= v672;
-      },
-      fbnWM: function (v673, v674) {
-        return v673 !== v674;
-      },
-      weCva: function (v675, v676) {
-        return v675 > v676;
-      }
-    };
     let v677 = v637(v666);
     let v678 = v637(v679());
     for (let v680 = 0; v680 < 3; v680++) {
@@ -1673,11 +940,11 @@
       }
       v660(v681.querySelector("span[title]") ?? v681.querySelector("[role=\"button\"], [tabindex]") ?? v681);
       let v683 = await v552(() => {
-        let v684 = v667.NTDzx(v637, v667.xWLMf(v679));
+        let v684 = v637(v667.xWLMf(v679));
         if (v684 === v677) {
           return true;
         }
-        if (v667.QIIlt(v680, 1) && v684 && v667.fbnWM(v684, v678) && v667.weCva(v685().length, 0)) {
+        if (v680 >= 1 && v684 && v684 !== v678 && getMessageRows().length > 0) {
           return true;
         }
         return null;
@@ -1685,7 +952,7 @@
         timeout: 2500,
         interval: 20
       }).catch(() => false);
-      await v552(() => v685().length > 0 ? true : v686(), {
+      await v552(() => getMessageRows().length > 0 ? true : v686(), {
         timeout: 8000
       });
       if (v683) {
@@ -1786,29 +1053,12 @@
     }
   }
   function v713() {
-    const v714 = {
-      CeKpG: function (v715, v716) {
-        return v715 !== v716;
-      },
-      zZUOQ: "sLXvB",
-      tipmg: function (v717, v718) {
-        return v717(v718);
-      },
-      gMKyW: function (v719, v720) {
-        return v719 + v720;
-      }
-    };
     let v721 = v686();
     if (!v721) {
       return null;
     }
     let v722 = Array.from(v721.querySelectorAll("div")).filter(v723 => {
-      const v724 = {
-        Ausxq: function (v725) {
-          return v725();
-        }
-      };
-      if (v714.CeKpG("sLXvB", "sLXvB")) {
+      if ("sLXvB" !== "sLXvB") {
         let v726 = bYkdRS.Ausxq(v727) ?? v728;
         let v729 = v730.from(v726.querySelectorAll("[role=\"listitem\"]"));
         if (v729.length === 0) {
@@ -1868,7 +1118,7 @@
     }
     return "";
   }
-  function v746(v747, v748) {
+  function buildSyntheticKey(v747, v748) {
     return __wceFindDataId(v747) || [v748.timestamp, v748.sender, v748.fromMe ? "out" : "in", v748.system ? "system" : "message", v748.media ?? "", v748.text].join("|");
   }
   function v749(v750) {
@@ -1879,9 +1129,9 @@
       return undefined;
     }
   }
-  function v752() {
+  function scanRenderedRows() {
     let v753 = [];
-    for (let v754 of v685()) {
+    for (let v754 of getMessageRows()) {
       // WCE-PATCH (P1): the loading loop rescanned every rendered bubble on
       // each poll and re-ran the full parse over all of them. Results are now
       // cached against the node, so a rescan costs a WeakMap lookup.
@@ -1892,14 +1142,14 @@
         }
         continue;
       }
-      let v755 = v756(v754);
+      let v755 = isSystemRow(v754);
       let v757 = v754.classList.contains("message-out");
       let {
         timestamp: v758,
         sender: v759
-      } = v760(v754);
-      let v761 = v755 ? undefined : v762(v754);
-      let v763 = v764(v754);
+      } = parseStampAndSender(v754);
+      let v761 = v755 ? undefined : detectMediaType(v754);
+      let v763 = extractSelectableText(v754);
       if (!v763 && !v761 && !v755) {
         __wceNodeCache.set(v754, null);
         continue;
@@ -1915,7 +1165,7 @@
         mediaDuration: v761 === "voice" ? __lovDur__(v754) : undefined
       };
       let __entry = {
-        key: v746(v754, v765),
+        key: buildSyntheticKey(v754, v765),
         message: v765
       };
       // Only cache fully-rendered bubbles: a node still hydrating can report an
@@ -2136,11 +1386,17 @@
   // pinpoint WHY a specific voice/message is missed (detection, de-dup, or date)
   // without loosening the live matchers blindly.
   function __csrDbg() {
-    try { return localStorage.getItem('csr_debug') === '1'; } catch (e) { return false; }
+    try {
+      return localStorage.getItem('csr_debug') === '1';
+    } catch (e) {
+      return false;
+    }
   }
   function __csrDbgLog(tag, obj) {
     if (!__csrDbg()) return;
-    try { console.log('[CSR-DBG] ' + tag, JSON.stringify(obj)); } catch (e) {}
+    try {
+      console.log('[CSR-DBG] ' + tag, JSON.stringify(obj));
+    } catch (e) {}
   }
   function __wceResolve(msgs, fmt) {
     if (!msgs || !msgs.length) {
@@ -2167,7 +1423,7 @@
         }
       }
       if (dt) {
-        tod = v459(m.timestamp || "");
+        tod = parseClockMinutes(m.timestamp || "");
         if (tod != null) {
           dt = new Date(dt.getTime());
           dt.setHours(Math.floor(tod / 60), tod % 60, 0, 0);
@@ -2193,7 +1449,12 @@
           exact: false,
           inferred: false
         });
-        __csrDbgLog('undated', {media: m.media || 'text', time: m.timestamp || '', tsMs: m.tsMs ?? null, textLen: (m.text || '').length});
+        __csrDbgLog('undated', {
+          media: m.media || 'text',
+          time: m.timestamp || '',
+          tsMs: m.tsMs ?? null,
+          textLen: (m.text || '').length
+        });
       }
     }
     // Backward fill: an undated message is no older than the next dated one.
@@ -2324,22 +1585,14 @@
     if (!v782) {
       return null;
     }
-    var v783 = v459(v780.timestamp);
+    var v783 = parseClockMinutes(v780.timestamp);
     if (v783 != null) {
       v782 = new Date(v782.getTime());
       v782.setHours(Math.floor(v783 / 60), v783 % 60, 0, 0);
     }
     return v782;
   }
-  function v784(v785, v786) {
-    const v787 = {
-      aoBLU: function (v788, v789, v790) {
-        return v788(v789, v790);
-      },
-      obuzF: function (v791, v792) {
-        return v791 >= v792;
-      }
-    };
+  function filterByCutoff(v785, v786) {
     if (!v786) {
       return v785;
     }
@@ -2348,7 +1601,7 @@
     // messages vanishing from the export with no error anywhere. Resolve
     // against neighbours first, then compare; anything still unresolvable is
     // kept rather than lost.
-    var v793 = v436(v785);
+    var v793 = detectDateOrder(v785);
     __wceResolve(v785, v793);
     var __cut = v786.getTime();
     return v785.filter(function (v794) {
@@ -2363,7 +1616,7 @@
     });
   }
   function v795(v796) {
-    return v784(v796, v649());
+    return filterByCutoff(v796, v649());
   }
   function v797(v798, v799) {
     if (!v799) {
@@ -2385,19 +1638,6 @@
     }
   }
   function v806(v807, v808) {
-    const v809 = {
-      zKaPJ: function (v810, v811) {
-        return v810 !== v811;
-      },
-      FaaZq: "lov-wa-store",
-      HvKDb: function (v812, v813) {
-        return v812 < v813;
-      },
-      BZMtK: function (v814, v815) {
-        return v814(v815);
-      },
-      MCqei: "message"
-    };
     for (let v816 of v807) {
       let v817 = v797(v816, v808);
       if (v817 !== null) {
@@ -2432,11 +1672,11 @@
   //     which is what fixes the truncation, while an inert pane is confirmed
   //     in 2 quick rounds.
   //   * Append-then-reverse instead of unshift, and a per-chat wall clock.
-  async function v818(v819, v820, v821 = false, v822) {
+  async function loadBoundedHistory(v819, v820, v821 = false, v822) {
     __wceResetFmt();
     let v823 = v713();
     if (!v823) {
-      return v752().map(v824 => v824.message);
+      return scanRenderedRows().map(v824 => v824.message);
     }
     let seen = new Set(); // dedupe keys across rounds
     let olderPages = []; // pages loaded by scrolling up, newest page last
@@ -2459,7 +1699,7 @@
     };
     const collect = prepend => {
       let fresh = [];
-      for (let entry of v752()) {
+      for (let entry of scanRenderedRows()) {
         if (seen.has(entry.key)) {
           continue;
         }
@@ -2529,9 +1769,9 @@
           mutated: true
         };
       }
-      let baseline = v685().length;
+      let baseline = getMessageRows().length;
       let baseH = v823.scrollHeight;
-      const arrived = () => v685().length !== baseline || v823.scrollHeight !== baseH;
+      const arrived = () => getMessageRows().length !== baseline || v823.scrollHeight !== baseH;
       let t0 = Date.now();
       let a = await __wceAwaitMutation(v823, budget(2.5, 250, 1000), arrived, true);
       let count = collect(true);
@@ -2571,7 +1811,7 @@
     // Prime: jump to the bottom and wait for the first render.
     v823.scrollTop = v823.scrollHeight;
     fireScroll();
-    await __wceAwaitMutation(v823, 4000, () => v685().length > 0, false);
+    await __wceAwaitMutation(v823, 4000, () => getMessageRows().length > 0, false);
     collect(false);
     let reachedCutoff = !!v822 && !!v806(oldestSlice(), v822);
     let softStalls = 0; // pane reacted but produced nothing -> still loading
@@ -2669,7 +1909,7 @@
   // In v4.5 the broad call sweep was removed to prevent group-header false
   // positives, but genuine event-only rows also disappeared. The second pass
   // now stays inside the active conversation and requires a real call event.
-  function v685() {
+  function getMessageRows() {
     var root = v709() ?? document;
     var raw = Array.from(root.querySelectorAll("div.message-in, div.message-out, div[data-id][data-testid^='conv-msg-'], div[data-testid^='conv-msg-'], [data-testid='msg-container'], [data-testid='call-event'], [data-testid='call-log-message'], [data-testid='call-message']"));
     // Do not scan the whole WhatsApp page, group header or Calls tab.
@@ -2753,14 +1993,9 @@
     return result;
   }
   function v825(v826) {
-    const v827 = {
-      QUyQK: function (v828) {
-        return v828();
-      }
-    };
     return v826.querySelector("[data-pre-plain-text]") ?? v826.closest("[data-pre-plain-text]") ?? null;
   }
-  function v760(v829) {
+  function parseStampAndSender(v829) {
     let v830 = v825(v829)?.getAttribute("data-pre-plain-text") ?? "";
     let v831 = v830.match(/^\[(.+?)\]\s*(.*?):\s*$/);
     if (v831) {
@@ -2775,7 +2010,7 @@
       sender: ""
     };
   }
-  function v762(v833) {
+  function detectMediaType(v833) {
     if (v833.querySelector("[data-icon=\"media-cancel\"], [aria-label*=\"This message was deleted\"]")) {
       return "deleted";
     }
@@ -2804,7 +2039,7 @@
       return "contact";
     }
   }
-  function v764(v834) {
+  function extractSelectableText(v834) {
     let v835 = Array.from(v834.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
     if (v835.length > 0) {
       let v836 = v835.map(v837 => (v837.innerText ?? v837.textContent ?? "").trim()).filter(v838 => v838.length > 0);
@@ -2814,7 +2049,7 @@
     }
     return "";
   }
-  function v756(v841) {
+  function isSystemRow(v841) {
     // Current WhatsApp messages no longer always have message-in/message-out
     // or data-pre-plain-text. A conv-msg/msg-container is still a real message,
     // not a system row.
@@ -2826,10 +2061,10 @@
     }
     return !v825(v841);
   }
-  function v842() {
+  function dedupeScannedMessages() {
     let v843 = [];
     let v844 = new Set();
-    for (let v845 of v752()) {
+    for (let v845 of scanRenderedRows()) {
       if (!v844.has(v845.key)) {
         v844.add(v845.key);
         v843.push(v845.message);
@@ -2838,7 +2073,7 @@
     return v843;
   }
   async function v846(v847, v848 = false, v849) {
-    await v552(() => v685().length > 0 ? true : v686(), {
+    await v552(() => getMessageRows().length > 0 ? true : v686(), {
       timeout: 20000
     });
     let v850 = v679();
@@ -2848,7 +2083,7 @@
       messagesProcessed: 0
     };
     v847.emit(v851);
-    let v852 = await v818(v853 => v847.emit({
+    let v852 = await loadBoundedHistory(v853 => v847.emit({
       phase: "loading",
       currentTitle: v850,
       messagesProcessed: v853
@@ -2858,7 +2093,7 @@
       currentTitle: v850
     };
     v847.emit(v854);
-    let v855 = v852.length > 0 ? v852 : v842();
+    let v855 = v852.length > 0 ? v852 : dedupeScannedMessages();
     const v856 = {
       phase: "parsing",
       currentTitle: v850,
@@ -2901,7 +2136,10 @@
           try {
             if (v867) {
               var __wid = await window.__wceRequestActiveChatId();
-              if (!__wid) { await v547(300); __wid = await window.__wceRequestActiveChatId(); }
+              if (!__wid) {
+                await v547(300);
+                __wid = await window.__wceRequestActiveChatId();
+              }
               v867.waId = __wid;
             }
           } catch (e) {}
@@ -2942,15 +2180,10 @@
     return (v876.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "") || v877).slice(0, 120);
   }
   function v878() {
-    const v879 = {
-      WWjWA: function (v880, v881) {
-        return v880 + v881;
-      }
-    };
     let v882 = new Map();
     return v883 => {
       let v884 = v882.get(v883) ?? 0;
-      v882.set(v883, v879.WWjWA(v884, 1));
+      v882.set(v883, v884 + 1);
       if (v884 === 0) {
         return v883;
       } else {
@@ -2968,26 +2201,6 @@
     return v890(v889);
   }
   function v891(v892, v893) {
-    const v894 = {
-      tipiI: function (v895, v896) {
-        return v895(v896);
-      },
-      ICNKs: function (v897, v898) {
-        return v897 > v898;
-      },
-      AVxpH: function (v899, v900) {
-        return v899 + v900;
-      },
-      HTYQE: function (v901, v902) {
-        return v901 > v902;
-      },
-      zHrqu: function (v903) {
-        return v903();
-      },
-      pATGb: function (v904, v905) {
-        return v904 > v905;
-      }
-    };
     const v906 = {
       type: "DOWNLOAD",
       filename: v892,
@@ -2996,24 +2209,16 @@
     return v890(v906);
   }
   function v890(v907) {
-    const v908 = {
-      FhuSb: function (v909, v910) {
-        return v909(v910);
-      },
-      Ttrky: function (v911) {
-        return v911();
-      }
-    };
     return new Promise((v912, v913) => {
       chrome.runtime.sendMessage(v907, v914 => {
         let v915 = chrome.runtime.lastError;
         if (v915) {
-          return v908.FhuSb(v913, Error(v915.message));
+          return v913(Error(v915.message));
         }
         if (v914?.ok) {
-          v908.Ttrky(v912);
+          v912();
         } else {
-          v908.FhuSb(v913, v908.FhuSb(Error, v914?.error ?? "Download failed"));
+          v913(v908.FhuSb(Error, v914?.error ?? "Download failed"));
         }
       });
     });
@@ -3125,11 +2330,6 @@
     return v946;
   }
   async function v951(v952, v953) {
-    const v954 = {
-      xNquc: function (v955, v956) {
-        return v955(v956);
-      }
-    };
     let v957 = v878();
     let v958 = v916(v953);
     let v959 = v918(v953);
@@ -3194,18 +2394,6 @@
   }
   chrome.runtime.onMessage.addListener((v981, v982, v983) => {
     (async () => {
-      const v984 = {
-        VjvPr: function (v985, v986) {
-          return v985 === v986;
-        },
-        fZfki: "BBzgH",
-        UnGVH: function (v987, v988) {
-          return v987(v988);
-        },
-        VFhxf: function (v989) {
-          return v989();
-        }
-      };
       try {
         switch (v981.type) {
           case "CSR_FETCH_VOICE":
@@ -3318,7 +2506,7 @@
               if (v996 && Date.now() - v996.cachedAt < 900000 && (v996.hasMedia || !v995) && v996.cutoff != null && v996.cutoff <= v997.getTime()) {
                 v998 = {
                   title: v996.title,
-                  messages: v784(v996.messages, v997)
+                  messages: filterByCutoff(v996.messages, v997)
                 };
                 const v999 = {
                   totalChats: 1,
@@ -3381,7 +2569,7 @@
                   v1006.push({
                     id: v1009,
                     title: v1010.title,
-                    messages: v784(v1010.messages, v1007)
+                    messages: filterByCutoff(v1010.messages, v1007)
                   });
                 } else {
                   v1005.push(v1009);
@@ -3556,14 +2744,6 @@
     return true;
   });
   (function () {
-    const v1060 = {
-      rZJuS: function (v1061, v1062) {
-        return v1061(v1062);
-      },
-      sYtHC: function (v1063, v1064) {
-        return v1063 instanceof v1064;
-      }
-    };
     function v1065(v1066) {
       const v1067 = {
         qHrEi: function (v1068, v1069) {
@@ -3885,8 +3065,8 @@
       seconds: secs == null ? null : secs
     };
   }
-  var __lovMediaKind__ = v762;
-  v762 = function (row) {
+  var __lovMediaKind__ = detectMediaType;
+  detectMediaType = function (row) {
     if (__lovIsCallRow(row)) {
       return "call";
     }
@@ -3947,8 +3127,8 @@
       return false;
     }
   }
-  var __csrMediaBeforeVoicePatch = v762;
-  v762 = function (row) {
+  var __csrMediaBeforeVoicePatch = detectMediaType;
+  detectMediaType = function (row) {
     if (__lovIsCallRow(row)) {
       return "call";
     }
@@ -4152,7 +3332,7 @@
     } catch (e) {}
     return null;
   }
-  v752 = function () {
+  scanRenderedRows = function () {
     var out = [];
     var order;
     try {
@@ -4160,7 +3340,7 @@
     } catch (e) {
       order = "DMY";
     }
-    var rows = v685();
+    var rows = getMessageRows();
     var dayMs = null;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -4170,13 +3350,13 @@
         continue;
       }
       var isCall = __lovIsCallRow(row);
-      var system = isCall ? false : v756(row);
+      var system = isCall ? false : isSystemRow(row);
       var fromMe = __csrOutgoingRow(row);
-      var parsed = v760(row);
+      var parsed = parseStampAndSender(row);
       var stamp = parsed.timestamp;
       var sender = parsed.sender;
-      var media = system ? undefined : v762(row);
-      var text = v764(row);
+      var media = system ? undefined : detectMediaType(row);
+      var text = extractSelectableText(row);
       if (!text && !media && !system) {
         continue;
       }
@@ -4225,7 +3405,7 @@
         key = null;
       }
       if (!key) {
-        key = v746(row, msg);
+        key = buildSyntheticKey(row, msg);
       }
       out.push({
         key: key,
@@ -4235,7 +3415,7 @@
     return out;
   };
   var __LOV_LAST_STATS__ = null;
-  v784 = function (list, startDate) {
+  filterByCutoff = function (list, startDate) {
     if (!startDate) {
       return list;
     }
@@ -4244,7 +3424,7 @@
     var arr = list.slice();
     var order;
     try {
-      order = v436(arr);
+      order = detectDateOrder(arr);
     } catch (e) {
       order = "DMY";
     }
@@ -4311,10 +3491,10 @@
     return kept;
   };
   var __LOV_TRUNCATED__ = false;
-  v818 = async function (onProgress, shouldCancel, wantMedia, startDate) {
+  loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
     var scroller = v713();
     if (!scroller) {
-      return v752().map(function (e) {
+      return scanRenderedRows().map(function (e) {
         return e.message;
       });
     }
@@ -4325,7 +3505,7 @@
     __LOV_TRUNCATED__ = false;
     function harvest(prepend) {
       var fresh = [];
-      var batch = v752();
+      var batch = scanRenderedRows();
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
@@ -4333,7 +3513,11 @@
           // de-dup key with an earlier message -- the signal that a missed voice
           // is a key COLLISION, not a detection miss.
           if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
-            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+            __csrDbgLog('dedup-voice', {
+              key: String(e.key).slice(0, 64),
+              time: e.message.timestamp || '',
+              dur: e.message.mediaDuration || ''
+            });
           }
           continue;
         }
@@ -4406,7 +3590,7 @@
     scroller.scrollTop = scroller.scrollHeight;
     fire();
     var primed = Date.now() + 2500;
-    while (v685().length === 0 && Date.now() < primed) {
+    while (getMessageRows().length === 0 && Date.now() < primed) {
       await v547(25);
     }
     harvest(false);
@@ -4602,7 +3786,7 @@
   async function v869(v1074, v1075, v1076, v1077) {
     let v1078 = v1076 || v649();
     let v1079 = await v846(v1074, v1075, v1078);
-    v1079.messages = v784(v1079.messages, v1078);
+    v1079.messages = filterByCutoff(v1079.messages, v1078);
     let v1080 = {
       title: v1079.title,
       messages: v1079.messages,
@@ -4662,16 +3846,16 @@
       };
     }
     var isCall = __lovIsCallRow(row);
-    var system = isCall ? false : v756(row);
+    var system = isCall ? false : isSystemRow(row);
     var direction = __csrDirectionEvidence(row);
     // Unknown evidence falls back to the raw class instead of silently defaulting
     // to incoming (sender/receiver swap); known evidence always wins.
     var fromMe = direction.fromMe === null ? row.classList.contains("message-out") : direction.fromMe;
-    var parsed = v760(row);
+    var parsed = parseStampAndSender(row);
     var stamp = parsed.timestamp;
     var sender = parsed.sender;
-    var media = system ? undefined : v762(row);
-    var text = v764(row);
+    var media = system ? undefined : detectMediaType(row);
+    var text = extractSelectableText(row);
     // Diagnostics only (off by default): when a voice/audio row resolves its
     // direction WITHOUT a WhatsApp true_/false_ id, dump the actual DOM signals
     // so a misattributed voice tells us exactly which marker this build uses
@@ -4688,7 +3872,9 @@
           msgOut: row.classList.contains('message-out') || !!row.querySelector('.message-out'),
           msgIn: row.classList.contains('message-in') || !!row.querySelector('.message-in'),
           dur: __lovFmtDuration(__lovVoiceDuration(row) || 0),
-          icons: Array.from(row.querySelectorAll('[data-icon]')).slice(0, 16).map(function (n) { return n.getAttribute('data-icon'); }).join(',')
+          icons: Array.from(row.querySelectorAll('[data-icon]')).slice(0, 16).map(function (n) {
+            return n.getAttribute('data-icon');
+          }).join(',')
         });
       } catch (e) {}
     }
@@ -4704,7 +3890,7 @@
             hasPtt: !!row.querySelector('[data-icon*="ptt"],[data-icon*="audio"]'),
             hasWave: !!row.querySelector('[class*="wave"],[data-testid*="wave"]'),
             hasPlay: !!row.querySelector('button,[role="button"],[data-icon*="play"]'),
-            dataId: (row.querySelector('[data-id]') ? (row.querySelector('[data-id]').getAttribute('data-id') || '') : '').slice(0, 44),
+            dataId: (row.querySelector('[data-id]') ? row.querySelector('[data-id]').getAttribute('data-id') || '' : '').slice(0, 44),
             txt: String(row.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 50)
           });
         } catch (e) {}
@@ -4750,7 +3936,7 @@
       key = null;
     }
     if (!key) {
-      key = v746(row, msg);
+      key = buildSyntheticKey(row, msg);
     }
 
     // Only freeze a row once WhatsApp has rendered its timestamp; a bubble
@@ -4800,14 +3986,23 @@
   // reliable direction has been seen since the last date divider.
   function __csrGroupCorrect(groupDir, dirProof, dirFromMe, media, fromMe) {
     if (__csrReliableDir(dirProof) && dirFromMe != null) {
-      return { groupDir: dirFromMe, fromMe: fromMe };
+      return {
+        groupDir: dirFromMe,
+        fromMe: fromMe
+      };
     }
     if ((media === "voice" || media === "audio") && groupDir != null && fromMe !== groupDir) {
-      return { groupDir: groupDir, fromMe: groupDir };
+      return {
+        groupDir: groupDir,
+        fromMe: groupDir
+      };
     }
-    return { groupDir: groupDir, fromMe: fromMe };
+    return {
+      groupDir: groupDir,
+      fromMe: fromMe
+    };
   }
-  v752 = function () {
+  scanRenderedRows = function () {
     var out = [];
     var order;
     try {
@@ -4815,7 +4010,7 @@
     } catch (e) {
       order = "DMY";
     }
-    var rows = v685();
+    var rows = getMessageRows();
     var dayMs = null;
     // Direction of the current WhatsApp group (null = not yet known from a
     // reliable signal). A date divider always begins a new group, so it resets.
@@ -4883,10 +4078,10 @@
   };
 
   /* ---- D2 + D3: bounded loader that stops at the filter edge ---- */
-  v818 = async function (onProgress, shouldCancel, wantMedia, startDate) {
+  loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
     var scroller = v713();
     if (!scroller) {
-      return v752().map(function (e) {
+      return scanRenderedRows().map(function (e) {
         return e.message;
       });
     }
@@ -4906,7 +4101,7 @@
     __LOV_TRUNCATED__ = false;
     function harvest(prepend) {
       var fresh = [];
-      var batch = v752();
+      var batch = scanRenderedRows();
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
@@ -4914,7 +4109,11 @@
           // de-dup key with an earlier message -- the signal that a missed voice
           // is a key COLLISION, not a detection miss.
           if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
-            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+            __csrDbgLog('dedup-voice', {
+              key: String(e.key).slice(0, 64),
+              time: e.message.timestamp || '',
+              dur: e.message.mediaDuration || ''
+            });
           }
           continue;
         }
@@ -4979,16 +4178,16 @@
       }
       var deadline = Date.now() + ms;
       var baseH = scroller.scrollHeight;
-      var baseN = v685().length;
+      var baseN = getMessageRows().length;
       while (Date.now() < deadline) {
         await v547(30);
-        if (scroller.scrollHeight !== baseH || v685().length !== baseN) {
+        if (scroller.scrollHeight !== baseH || getMessageRows().length !== baseN) {
           n = harvest(true);
           if (n > 0) {
             return n;
           }
           baseH = scroller.scrollHeight;
-          baseN = v685().length;
+          baseN = getMessageRows().length;
         }
       }
       return harvest(true);
@@ -5008,7 +4207,7 @@
     scroller.scrollTop = scroller.scrollHeight;
     fire();
     var primed = Date.now() + 2500;
-    while (v685().length === 0 && Date.now() < primed) {
+    while (getMessageRows().length === 0 && Date.now() < primed) {
       await v547(25);
     }
     harvest(false);
@@ -5264,10 +4463,10 @@
    *     on to the next chat instead of retrying in place.
    */
 
-  v818 = async function (onProgress, shouldCancel, wantMedia, startDate) {
+  loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
     var scroller = v713();
     if (!scroller) {
-      return v752().map(function (e) {
+      return scanRenderedRows().map(function (e) {
         return e.message;
       });
     }
@@ -5297,7 +4496,7 @@
     }
     function harvest(prepend) {
       var fresh = [];
-      var batch = v752();
+      var batch = scanRenderedRows();
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
@@ -5305,7 +4504,11 @@
           // de-dup key with an earlier message -- the signal that a missed voice
           // is a key COLLISION, not a detection miss.
           if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
-            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+            __csrDbgLog('dedup-voice', {
+              key: String(e.key).slice(0, 64),
+              time: e.message.timestamp || '',
+              dur: e.message.mediaDuration || ''
+            });
           }
           continue;
         }
@@ -5388,7 +4591,7 @@
         } catch (e) {}
       }
       if (scroller.scrollTop > 4) {
-        var rows = v685();
+        var rows = getMessageRows();
         if (rows.length > 0) {
           try {
             rows[0].scrollIntoView({
@@ -5425,7 +4628,7 @@
         if (scroller.scrollTop > 8) {
           return false;
         }
-        var rows = v685();
+        var rows = getMessageRows();
         var host = rows.length > 0 && rows[0].parentElement ? rows[0].parentElement : scroller;
         var kids = host.children;
         var txt = "";
@@ -5446,13 +4649,13 @@
       var t0 = Date.now();
       var deadline = t0 + ms;
       var baseH = scroller.scrollHeight;
-      var baseN = v685().length;
+      var baseN = getMessageRows().length;
       while (Date.now() < deadline) {
         if (shouldCancel()) {
           return 0;
         }
         await v547(40);
-        var curN = v685().length;
+        var curN = getMessageRows().length;
         if (scroller.scrollHeight !== baseH || curN !== baseN) {
           n = harvest(true);
           if (n > 0) {
@@ -5471,7 +4674,7 @@
     } catch (e) {}
     fire();
     var primed = Date.now() + 2500;
-    while (v685().length === 0 && Date.now() < primed) {
+    while (getMessageRows().length === 0 && Date.now() < primed) {
       await v547(25);
     }
     harvest(false);

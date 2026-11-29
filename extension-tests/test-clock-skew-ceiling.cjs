@@ -8,7 +8,7 @@
 // message actually present, so real recent messages are never dropped.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('node:assert/strict');
 const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'content.js'), 'utf8');
-const start = src.indexOf('  v784 = function (list, startDate) {');
+const start = src.indexOf('  filterByCutoff = function (list, startDate) {');
 const end = src.indexOf('\n  var __LOV_TRUNCATED__', start + 1);
 assert(start > 0 && end > start, 'v784 region found');
 
@@ -21,12 +21,12 @@ const staleCeiling = now - 3 * DAY + 120000;
 const ctx = {
   __LOV_LAST_STATS__: null,
   __lovEndFor: () => staleCeiling,     // clock-behind ceiling
-  v436: () => 'DMY',
+  detectDateOrder: () => 'DMY',
   __lovStampMs: () => null,            // messages carry tsMs directly
   isFinite: isFinite,
 };
 vm.createContext(ctx);
-vm.runInContext(src.slice(start, end) + '\nthis.filter = v784;', ctx);
+vm.runInContext(src.slice(start, end) + '\nthis.filter = filterByCutoff;', ctx);
 
 const startDate = new Date(now - 7 * DAY);       // server cutoff: a week back (real time)
 const older = { tsMs: now - 10 * DAY, text: 'before the window' };   // genuinely out of window

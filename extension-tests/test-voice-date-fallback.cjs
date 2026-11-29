@@ -16,7 +16,7 @@ const ctx = {
   __wceRelative: () => null,   // simulate unparseable text timestamps (voice/media)
   __wceTriple: () => null,
   __wceMake: () => null,
-  v459: () => null,            // no time-of-day in the text
+  parseClockMinutes: () => null,   // no time-of-day in the text
   __csrDbgLog: () => {},       // diagnostics are off by default; stub for the slice
 };
 vm.createContext(ctx);

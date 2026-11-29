@@ -8,7 +8,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('node:assert/strict');
 const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'content.js'), 'utf8');
 const start = src.indexOf('  function __csrReliableDir(');
-const end = src.indexOf('\n  v752 = function', start);
+const end = src.indexOf('\n  scanRenderedRows = function', start);
 assert(start > 0 && end > start, 'reliable/group helpers region found');
 
 const ctx = {};
