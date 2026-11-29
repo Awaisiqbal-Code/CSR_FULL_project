@@ -367,398 +367,398 @@
   });
 })();
 (function () {
-  var v1 = null;
-  function v2() {
-    return Object.keys(window).find(function (v3) {
-      return v3.indexOf("webpackChunk") === 0;
+  var val = null;
+  function findWebpackChunkKey() {
+    return Object.keys(window).find(function (arg) {
+      return arg.indexOf("webpackChunk") === 0;
     });
   }
-  function v5() {
-    if (v1) {
-      return v1;
+  function getWebpackModules() {
+    if (val) {
+      return val;
     }
-    var v6 = v2();
-    if (!v6) {
+    var result2 = findWebpackChunkKey();
+    if (!result2) {
       return null;
     }
-    var v7 = window[v6];
-    if (!v7 || !v7.push) {
+    var val2 = window[result2];
+    if (!val2 || !val2.push) {
       return null;
     }
-    var v8 = null;
-    var v9 = "lov_probe_" + Math.random().toString(36).slice(2);
+    var val3 = null;
+    var val4 = "lov_probe_" + Math.random().toString(36).slice(2);
     try {
-      v7.push([[v9], {}, function (v10) {
-        var v11 = {
-          req: v10,
-          m: v10.m || {}
+      val2.push([[val4], {}, function (arg) {
+        var obj2 = {
+          req: arg,
+          m: arg.m || {}
         };
-        v8 = v11;
+        val3 = obj2;
       }]);
-    } catch (v12) {
+    } catch (e2) {
       return null;
     }
-    if (v8) {
-      v1 = v8;
+    if (val3) {
+      val = val3;
     }
-    return v8;
+    return val3;
   }
-  function v13() {
-    var v14 = v5();
-    if (!v14) {
+  function findChatCollection() {
+    var result2 = getWebpackModules();
+    if (!result2) {
       return null;
     }
-    var v15 = v14.req;
-    var v16 = Object.keys(v14.m);
-    for (var v17 = 0; v17 < v16.length; v17++) {
+    var req = result2.req;
+    var result3 = Object.keys(result2.m);
+    for (var i2 = 0; i2 < result3.length; i2++) {
       try {
-        var v18 = v15(v16[v17]);
-        if (!v18) {
+        var result4 = req(result3[i2]);
+        if (!result4) {
           continue;
         }
-        var v19 = [v18.Chat, v18.default && v18.default.Chat, v18.ChatCollection, v18.default];
-        for (var v20 = 0; v20 < v19.length; v20++) {
-          var v21 = v19[v20];
-          if (v21 && typeof v21.getModelsArray === "function") {
+        var list = [result4.Chat, result4.default && result4.default.Chat, result4.ChatCollection, result4.default];
+        for (var i3 = 0; i3 < list.length; i3++) {
+          var val2 = list[i3];
+          if (val2 && typeof val2.getModelsArray === "function") {
             try {
-              var v22 = v21.getModelsArray();
-              if (v22 && v22.length >= 0) {
-                return v21;
+              var result5 = val2.getModelsArray();
+              if (result5 && result5.length >= 0) {
+                return val2;
               }
-            } catch (v23) {}
+            } catch (e2) {}
           }
         }
-      } catch (v24) {}
+      } catch (e2) {}
     }
     return null;
   }
-  function v25(v26) {
-    if (!v26) {
+  function isGroupId(arg) {
+    if (!arg) {
       return false;
     }
-    var v27 = String(v26);
-    return v27.indexOf("@g.us") !== -1 || v27.indexOf("@broadcast") !== -1 || v27.indexOf("-") !== -1 && v27.indexOf("@") === -1;
+    var result2 = String(arg);
+    return result2.indexOf("@g.us") !== -1 || result2.indexOf("@broadcast") !== -1 || result2.indexOf("-") !== -1 && result2.indexOf("@") === -1;
   }
-  function v28(v29) {
-    return String(v29 || "").replace(/\s+/g, " ").trim();
+  function normalizeSpaces(arg) {
+    return String(arg || "").replace(/\s+/g, " ").trim();
   }
-  function v30() {
+  function listChatsFromStore() {
     try {
-      var v31 = v13();
-      if (!v31) {
+      var result2 = findChatCollection();
+      if (!result2) {
         return null;
       }
-      var v32 = v31.getModelsArray();
-      var v33 = [];
-      for (var v34 = 0; v34 < v32.length; v34++) {
-        var v35 = v32[v34];
-        var v36 = v35.id && (v35.id._serialized || v35.id.toString && v35.id.toString()) || "";
-        var v37 = !!v35.isGroup || v25(v36);
-        var v38 = v35.name || v35.formattedTitle || v35.contact && (v35.contact.name || v35.contact.pushname) || "";
-        v33.push({
-          id: String(v36 || ""),
-          name: v28(v38),
-          isGroup: v37,
+      var result3 = result2.getModelsArray();
+      var list = [];
+      for (var i2 = 0; i2 < result3.length; i2++) {
+        var val2 = result3[i2];
+        var val3 = val2.id && (val2.id._serialized || val2.id.toString && val2.id.toString()) || "";
+        var val4 = !!val2.isGroup || isGroupId(val3);
+        var val5 = val2.name || val2.formattedTitle || val2.contact && (val2.contact.name || val2.contact.pushname) || "";
+        list.push({
+          id: String(val3 || ""),
+          name: normalizeSpaces(val5),
+          isGroup: val4,
           src: "store"
         });
       }
-      return v33;
-    } catch (v39) {
+      return list;
+    } catch (e2) {
       return null;
     }
   }
-  function v40(v41) {
-    return new Promise(function (v42) {
+  function openIndexedDb(arg) {
+    return new Promise(function (arg2) {
       try {
-        var v43 = indexedDB.open(v41);
-        v43.onsuccess = function () {
-          v42(v43.result);
+        var result2 = indexedDB.open(arg);
+        result2.onsuccess = function () {
+          arg2(result2.result);
         };
-        v43.onerror = function () {
-          v42(null);
+        result2.onerror = function () {
+          arg2(null);
         };
-        v43.onblocked = function () {
-          v42(null);
+        result2.onblocked = function () {
+          arg2(null);
         };
-      } catch (v44) {
-        v42(null);
+      } catch (e2) {
+        arg2(null);
       }
     });
   }
-  function v45(v46, v47) {
-    return new Promise(function (v48) {
+  function getAllRecords(arg, arg2) {
+    return new Promise(function (arg3) {
       try {
-        if (!v46.objectStoreNames.contains(v47)) {
-          return v48(null);
+        if (!arg.objectStoreNames.contains(arg2)) {
+          return arg3(null);
         }
-        var v49 = v46.transaction(v47, "readonly");
-        var v50 = v49.objectStore(v47);
-        var v51 = v50.getAll();
-        v51.onsuccess = function () {
-          v48(v51.result || []);
+        var result2 = arg.transaction(arg2, "readonly");
+        var result3 = result2.objectStore(arg2);
+        var result4 = result3.getAll();
+        result4.onsuccess = function () {
+          arg3(result4.result || []);
         };
-        v51.onerror = function () {
-          v48(null);
+        result4.onerror = function () {
+          arg3(null);
         };
-      } catch (v52) {
-        v48(null);
+      } catch (e2) {
+        arg3(null);
       }
     });
   }
-  async function v53() {
+  async function listChatsFromIdb() {
     try {
-      var v54 = [];
+      var list = [];
       if (indexedDB.databases) {
         try {
-          v54 = (await indexedDB.databases()) || [];
-        } catch (v55) {
-          v54 = [];
+          list = (await indexedDB.databases()) || [];
+        } catch (e2) {
+          list = [];
         }
       }
-      var v56 = new Set(v54.map(function (v57) {
-        return v57 && v57.name;
+      var set = new Set(list.map(function (arg) {
+        return arg && arg.name;
       }).filter(Boolean));
-      ["model-storage", "wawc", "wawc_db"].forEach(function (v58) {
-        v56.add(v58);
+      ["model-storage", "wawc", "wawc_db"].forEach(function (arg) {
+        set.add(arg);
       });
-      var v59 = [];
-      for (var v60 of v56) {
-        var v61 = await v40(v60);
-        if (!v61) {
+      var list2 = [];
+      for (var val2 of set) {
+        var val3 = await openIndexedDb(val2);
+        if (!val3) {
           continue;
         }
-        var v62 = Array.from(v61.objectStoreNames || []);
-        var v63 = v62.find(function (v64) {
-          return /^chat$/i.test(v64) || /chat/i.test(v64) && !/message|msg|media|reaction/i.test(v64);
+        var list3 = Array.from(val3.objectStoreNames || []);
+        var result2 = list3.find(function (arg) {
+          return /^chat$/i.test(arg) || /chat/i.test(arg) && !/message|msg|media|reaction/i.test(arg);
         });
-        if (!v63) {
+        if (!result2) {
           try {
-            v61.close();
-          } catch (v65) {}
+            val3.close();
+          } catch (e2) {}
           continue;
         }
-        var v66 = await v45(v61, v63);
+        var val4 = await getAllRecords(val3, result2);
         try {
-          v61.close();
-        } catch (v67) {}
-        if (!v66 || !v66.length) {
+          val3.close();
+        } catch (e2) {}
+        if (!val4 || !val4.length) {
           continue;
         }
-        for (var v68 = 0; v68 < v66.length; v68++) {
-          var v69 = v66[v68];
-          if (!v69) {
+        for (var i2 = 0; i2 < val4.length; i2++) {
+          var val5 = val4[i2];
+          if (!val5) {
             continue;
           }
-          var v70 = v69.id || v69.jid || v69.key && (v69.key.id || v69.key) || "";
-          if (typeof v70 === "object" && v70) {
-            v70 = v70._serialized || v70.id || String(v70);
+          var val6 = val5.id || val5.jid || val5.key && (val5.key.id || val5.key) || "";
+          if (typeof val6 === "object" && val6) {
+            val6 = val6._serialized || val6.id || String(val6);
           }
-          v70 = String(v70 || "");
-          if (!v70 || v70.indexOf("@status") !== -1) {
+          val6 = String(val6 || "");
+          if (!val6 || val6.indexOf("@status") !== -1) {
             continue;
           }
-          var v71 = !!v69.isGroup || v25(v70);
-          var v60 = v69.name || v69.formattedTitle || v69.subject || v69.notifyName || "";
-          v59.push({
-            id: v70,
-            name: v28(v60),
-            isGroup: v71,
-            src: "idb:" + v60
+          var val7 = !!val5.isGroup || isGroupId(val6);
+          var val2 = val5.name || val5.formattedTitle || val5.subject || val5.notifyName || "";
+          list2.push({
+            id: val6,
+            name: normalizeSpaces(val2),
+            isGroup: val7,
+            src: "idb:" + val2
           });
         }
-        if (v59.length) {
-          return v59;
+        if (list2.length) {
+          return list2;
         }
       }
-      if (v59.length) {
-        return v59;
+      if (list2.length) {
+        return list2;
       } else {
         return null;
       }
-    } catch (v72) {
+    } catch (e2) {
       return null;
     }
   }
-  var v73 = 0;
-  async function v74(v75) {
-    var v76 = Date.now();
-    if (!v75 && v76 - v73 < 1500) {
+  var n2 = 0;
+  async function publishChatList(arg) {
+    var result2 = Date.now();
+    if (!arg && result2 - n2 < 1500) {
       return;
     }
-    v73 = v76;
-    var v77 = v30();
-    var v78 = await v53();
-    var v79 = new Map();
-    function v80(v81) {
-      if (!v81) {
+    n2 = result2;
+    var result3 = listChatsFromStore();
+    var val2 = await listChatsFromIdb();
+    var map = new Map();
+    function mergeChat(arg2) {
+      if (!arg2) {
         return;
       }
-      var v82 = v81.id ? "id:" + v81.id : "";
-      var v83 = v81.name ? "nm:" + v81.name.toLowerCase() : "";
-      var v84 = v82 && v79.get(v82) || v83 && v79.get(v83);
-      if (v84) {
-        v84.isGroup = v84.isGroup || v81.isGroup;
-        if (!v84.id && v81.id) {
-          v84.id = v81.id;
+      var val5 = arg2.id ? "id:" + arg2.id : "";
+      var val6 = arg2.name ? "nm:" + arg2.name.toLowerCase() : "";
+      var val7 = val5 && map.get(val5) || val6 && map.get(val6);
+      if (val7) {
+        val7.isGroup = val7.isGroup || arg2.isGroup;
+        if (!val7.id && arg2.id) {
+          val7.id = arg2.id;
         }
-        if (!v84.name && v81.name) {
-          v84.name = v81.name;
+        if (!val7.name && arg2.name) {
+          val7.name = arg2.name;
         }
       } else {
-        var v85 = {
-          id: v81.id || "",
-          name: v81.name || "",
-          isGroup: !!v81.isGroup
+        var obj3 = {
+          id: arg2.id || "",
+          name: arg2.name || "",
+          isGroup: !!arg2.isGroup
         };
-        var v86 = v85;
-        if (v82) {
-          v79.set(v82, v86);
+        var val8 = obj3;
+        if (val5) {
+          map.set(val5, val8);
         }
-        if (v83) {
-          v79.set(v83, v86);
+        if (val6) {
+          map.set(val6, val8);
         }
       }
     }
-    (v77 || []).forEach(v80);
-    (v78 || []).forEach(v80);
-    var v87 = new Set();
-    var v88 = [];
-    for (var v89 of v79.values()) {
-      var v90 = (v89.id || "") + "|" + (v89.name || "").toLowerCase();
-      if (v87.has(v90)) {
+    (result3 || []).forEach(mergeChat);
+    (val2 || []).forEach(mergeChat);
+    var set = new Set();
+    var list = [];
+    for (var val3 of map.values()) {
+      var val4 = (val3.id || "") + "|" + (val3.name || "").toLowerCase();
+      if (set.has(val4)) {
         continue;
       }
-      v87.add(v90);
-      v88.push(v89);
+      set.add(val4);
+      list.push(val3);
     }
-    if (!v88.length) {
+    if (!list.length) {
       return;
     }
-    var v91 = {
+    var obj2 = {
       source: "lov-wa-store",
-      chats: v88,
-      hasStore: !!v77,
-      hasIdb: !!v78,
-      ts: v76
+      chats: list,
+      hasStore: !!result3,
+      hasIdb: !!val2,
+      ts: result2
     };
-    window.postMessage(v91, "*");
+    window.postMessage(obj2, "*");
   }
-  var v92 = 0;
-  var v93 = setInterval(function () {
-    v92++;
-    v74(true);
-    if (v92 > 120) {
-      clearInterval(v93);
+  var n3 = 0;
+  var result = setInterval(function () {
+    n3++;
+    publishChatList(true);
+    if (n3 > 120) {
+      clearInterval(result);
       setInterval(function () {
-        v74(false);
+        publishChatList(false);
       }, 5000);
     }
   }, 750);
-  window.addEventListener("message", function (v94) {
-    if (v94.source === window && v94.data && v94.data.source === "lov-wa-store-request") {
-      v74(true);
+  window.addEventListener("message", function (arg) {
+    if (arg.source === window && arg.data && arg.data.source === "lov-wa-store-request") {
+      publishChatList(true);
     }
   });
-  function v95() {
-    var v96 = v5();
-    if (!v96) {
+  function findMsgCollection() {
+    var result2 = getWebpackModules();
+    if (!result2) {
       return null;
     }
-    var v97 = v96.req;
-    var v98 = Object.keys(v96.m);
-    for (var v99 = 0; v99 < v98.length; v99++) {
+    var req = result2.req;
+    var result3 = Object.keys(result2.m);
+    for (var i2 = 0; i2 < result3.length; i2++) {
       try {
-        var v100 = v97(v98[v99]);
-        if (!v100) {
+        var result4 = req(result3[i2]);
+        if (!result4) {
           continue;
         }
-        var v101 = [v100.MsgCollection, v100.Msg, v100.default && v100.default.Msg, v100.default];
-        for (var v102 = 0; v102 < v101.length; v102++) {
-          var v103 = v101[v102];
-          if (v103 && typeof v103.get === "function" && (typeof v103.getModelsArray === "function" || v103.models)) {
-            return v103;
+        var list = [result4.MsgCollection, result4.Msg, result4.default && result4.default.Msg, result4.default];
+        for (var i3 = 0; i3 < list.length; i3++) {
+          var val2 = list[i3];
+          if (val2 && typeof val2.get === "function" && (typeof val2.getModelsArray === "function" || val2.models)) {
+            return val2;
           }
         }
-      } catch (v104) {}
+      } catch (e2) {}
     }
     return null;
   }
-  function v105(v106) {
-    return new Promise(function (v107, v108) {
-      var v109 = new FileReader();
-      v109.onload = function () {
-        v107(String(v109.result));
+  function blobToDataUrl(arg) {
+    return new Promise(function (arg2, arg3) {
+      var filereader = new FileReader();
+      filereader.onload = function () {
+        arg2(String(filereader.result));
       };
-      v109.onerror = function () {
-        v108(v109.error || new Error("read failed"));
+      filereader.onerror = function () {
+        arg3(filereader.error || new Error("read failed"));
       };
-      v109.readAsDataURL(v106);
+      filereader.readAsDataURL(arg);
     });
   }
-  async function v110(v111) {
-    var v112 = v95();
-    if (!v112) {
+  async function downloadMessageMedia(arg) {
+    var result2 = findMsgCollection();
+    if (!result2) {
       throw new Error("Msg collection not found");
     }
-    var v113 = null;
+    var val2 = null;
     try {
-      v113 = v112.get(v111);
-    } catch (v114) {}
-    if (!v113) {
-      var v115 = String(v111).replace(/^true_/, "false_");
+      val2 = result2.get(arg);
+    } catch (e2) {}
+    if (!val2) {
+      var str = String(arg).replace(/^true_/, "false_");
       try {
-        v113 = v112.get(v115);
-      } catch (v116) {}
+        val2 = result2.get(str);
+      } catch (e2) {}
     }
-    if (!v113) {
-      throw new Error("Msg not cached: " + v111);
+    if (!val2) {
+      throw new Error("Msg not cached: " + arg);
     }
-    if (typeof v113.downloadMedia === "function") {
-      var v117 = await v113.downloadMedia();
-      if (v117 && v117.size) {
-        return await v105(v117);
+    if (typeof val2.downloadMedia === "function") {
+      var val3 = await val2.downloadMedia();
+      if (val3 && val3.size) {
+        return await blobToDataUrl(val3);
       }
     }
-    if (v113.mediaData) {
-      if (typeof v113.mediaData.mediaBlob === "function") {
-        var v118 = await v113.mediaData.mediaBlob();
-        if (v118 && v118.size) {
-          return await v105(v118);
+    if (val2.mediaData) {
+      if (typeof val2.mediaData.mediaBlob === "function") {
+        var val4 = await val2.mediaData.mediaBlob();
+        if (val4 && val4.size) {
+          return await blobToDataUrl(val4);
         }
       }
-      if (v113.mediaData.mediaBlob && v113.mediaData.mediaBlob.forceToBlob) {
-        var v119 = await v113.mediaData.mediaBlob.forceToBlob();
-        if (v119 && v119.size) {
-          return await v105(v119);
+      if (val2.mediaData.mediaBlob && val2.mediaData.mediaBlob.forceToBlob) {
+        var val5 = await val2.mediaData.mediaBlob.forceToBlob();
+        if (val5 && val5.size) {
+          return await blobToDataUrl(val5);
         }
       }
     }
     if (window.WPP && window.WPP.chat && typeof window.WPP.chat.downloadMedia === "function") {
-      var v120 = await window.WPP.chat.downloadMedia(v111);
-      if (v120 && v120.size) {
-        return await v105(v120);
+      var val6 = await window.WPP.chat.downloadMedia(arg);
+      if (val6 && val6.size) {
+        return await blobToDataUrl(val6);
       }
     }
     throw new Error("No download method available");
   }
-  window.addEventListener("message", function (v121) {
-    if (v121.source !== window || !v121.data || v121.data.source !== "lov-wa-audio-request") {
+  window.addEventListener("message", function (arg) {
+    if (arg.source !== window || !arg.data || arg.data.source !== "lov-wa-audio-request") {
       return;
     }
-    var v122 = v121.data.reqId;
-    var v123 = v121.data.id;
-    v110(v123).then(function (v124) {
-      var v125 = {
+    var reqId2 = arg.data.reqId;
+    var id2 = arg.data.id;
+    downloadMessageMedia(id2).then(function (arg2) {
+      var obj2 = {
         source: "lov-wa-audio-response",
-        reqId: v122,
-        data: v124
+        reqId: reqId2,
+        data: arg2
       };
-      window.postMessage(v125, "*");
-    }).catch(function (v126) {
+      window.postMessage(obj2, "*");
+    }).catch(function (arg2) {
       window.postMessage({
         source: "lov-wa-audio-response",
-        reqId: v122,
-        error: String(v126 && v126.message || v126)
+        reqId: reqId2,
+        error: String(arg2 && arg2.message || arg2)
       }, "*");
     });
   });
@@ -769,10 +769,14 @@
     var JID = /\b\d[\d-]*@(?:c\.us|g\.us|lid)\b/;
     var main = document.querySelector("#main");
     if (!main) return null;
-    var fk = Object.keys(main).find(function (k) { return k.indexOf("__reactFiber$") === 0; });
+    var fk = Object.keys(main).find(function (k) {
+      return k.indexOf("__reactFiber$") === 0;
+    });
     var root = fk ? main[fk] : null;
     if (!root) return null;
-    var seen = new Set(), stack = [root], n = 0;
+    var seen = new Set(),
+      stack = [root],
+      n = 0;
     while (stack.length && n++ < 8000) {
       var f = stack.pop();
       if (!f || seen.has(f)) continue;
@@ -783,7 +787,7 @@
           try {
             var v = p[key];
             if (v && typeof v === "object") {
-              var s = v._serialized || (v.id && v.id._serialized) || (v.wid && v.wid._serialized);
+              var s = v._serialized || v.id && v.id._serialized || v.wid && v.wid._serialized;
               if (typeof s === "string" && JID.test(s)) return s;
             }
           } catch (e) {}
@@ -797,7 +801,13 @@
   window.addEventListener("message", function (ev) {
     if (ev.source !== window || !ev.data || ev.data.source !== "lov-wa-active-chat-request") return;
     var jid = null;
-    try { jid = __wceActiveChatId(); } catch (e) {}
-    window.postMessage({ source: "lov-wa-active-chat-response", reqId: ev.data.reqId, jid: jid }, "*");
+    try {
+      jid = __wceActiveChatId();
+    } catch (e) {}
+    window.postMessage({
+      source: "lov-wa-active-chat-response",
+      reqId: ev.data.reqId,
+      jid: jid
+    }, "*");
   });
 })();
