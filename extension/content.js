@@ -4032,30 +4032,6 @@
       };
     }
 
-    // CSR: Voices group heavily and carry no data-pre-plain-text, so their row is
-    // NOT cached and is re-classified every scan pass; the per-group tail icon
-    // (which marks only the first message of a run) can bleed in from a
-    // neighbouring run and flip an outgoing voice to incoming. WhatsApp's
-    // per-MESSAGE sender aria ("You:" for outgoing, "<Sender>:" for incoming) is
-    // present on every message and is the reliable per-row signal, so for
-    // voice/audio rows consult it BEFORE the group tail. Non-voice rows keep the
-    // exact original order below. If no sender label is found we fall through
-    // unchanged, so this can only add correct evidence, never remove any.
-    if (__csrIsVoiceBubble(row)) {
-      try {
-        var vlabels = row.querySelectorAll?.("[aria-label]") || [];
-        for (var vli = 0; vli < vlabels.length && vli < 24; vli++) {
-          var vlm = String(vlabels[vli].getAttribute("aria-label") || "").match(/^(.{1,40}):$/);
-          if (vlm) {
-            return {
-              fromMe: vlm[1].trim() === "You",
-              proof: "voice_aria_sender"
-            };
-          }
-        }
-      } catch (_) {}
-    }
-
     // Current WhatsApp (verified live, Nov 2026) no longer emits message-in/out
     // classes or true_/false_ data-id prefixes. Each message row instead carries:
     //  (a) a language-independent directional tail icon (tail-out = outgoing,
