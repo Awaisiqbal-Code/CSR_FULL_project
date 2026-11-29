@@ -4778,8 +4778,34 @@
       sourceId: sourceId,
       message: msg,
       minutes: mins,
+      // Expose HOW direction was decided so the sequential scan can propagate a
+      // reliable group direction onto tail-less voices (see v752).
+      dirProof: direction.proof || "",
+      dirFromMe: direction.fromMe,
       cacheable: !!stamp && direction.fromMe !== null
     };
+  }
+  // CSR: Direction signals that identify a message on their own or mark the first
+  // message of a WhatsApp group. WhatsApp only draws a tail on the first message
+  // of each run and starts a new run (new tail) whenever the sender changes, so
+  // every tail-less message between two tails shares the leading tail's direction.
+  function __csrReliableDir(proof) {
+    return proof === "whatsapp_id" || proof === "tail_out" || proof === "tail_in" || proof === "status_tick";
+  }
+  // CSR: Pure group-direction step. Given the running group direction and a
+  // message's own evidence, return the (possibly updated) group direction and the
+  // corrected fromMe. A reliable signal (tail/id/tick) SETS the group direction
+  // and is never altered; a voice/audio with only a weak guess INHERITS the group
+  // direction; everything else is returned unchanged. groupDir === null means no
+  // reliable direction has been seen since the last date divider.
+  function __csrGroupCorrect(groupDir, dirProof, dirFromMe, media, fromMe) {
+    if (__csrReliableDir(dirProof) && dirFromMe != null) {
+      return { groupDir: dirFromMe, fromMe: fromMe };
+    }
+    if ((media === "voice" || media === "audio") && groupDir != null && fromMe !== groupDir) {
+      return { groupDir: groupDir, fromMe: groupDir };
+    }
+    return { groupDir: groupDir, fromMe: fromMe };
   }
   v752 = function () {
     var out = [];
@@ -4791,6 +4817,9 @@
     }
     var rows = v685();
     var dayMs = null;
+    // Direction of the current WhatsApp group (null = not yet known from a
+    // reliable signal). A date divider always begins a new group, so it resets.
+    var groupDir = null;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       var hit = __wceRowCache.get(row);
@@ -4811,9 +4840,23 @@
       }
       if (hit.type === "divider") {
         dayMs = hit.ms;
+        groupDir = null;
         continue;
       }
       var msg = hit.message;
+      // Group-tail propagation: a reliable per-message/group-leader signal sets
+      // the current group's direction; a voice/audio bubble whose OWN direction
+      // was only a weak guess (no tail/id/tick) inherits that group direction,
+      // instead of being mis-flipped by a bled-in neighbour tail or a stray aria
+      // sender label. Only voices are corrected; text and reliably-classified
+      // messages are never touched. If no reliable direction has been seen yet
+      // (group leader scrolled off), the voice keeps its own best guess.
+      var gc = __csrGroupCorrect(groupDir, hit.dirProof, hit.dirFromMe, msg.media, msg.fromMe);
+      groupDir = gc.groupDir;
+      if (gc.fromMe !== msg.fromMe) {
+        msg.fromMe = gc.fromMe;
+        msg.sender = gc.fromMe ? "You" : "";
+      }
       // Voice assets require a real WhatsApp DOM identifier, not the
       // synthetic timestamp|sender|content key used for deduplication.
       if ((msg.media === "voice" || msg.media === "audio") && !msg.sourceMessageId) {
