@@ -4032,6 +4032,30 @@
       };
     }
 
+    // CSR: Voices group heavily and carry no data-pre-plain-text, so their row is
+    // NOT cached and is re-classified every scan pass; the per-group tail icon
+    // (which marks only the first message of a run) can bleed in from a
+    // neighbouring run and flip an outgoing voice to incoming. WhatsApp's
+    // per-MESSAGE sender aria ("You:" for outgoing, "<Sender>:" for incoming) is
+    // present on every message and is the reliable per-row signal, so for
+    // voice/audio rows consult it BEFORE the group tail. Non-voice rows keep the
+    // exact original order below. If no sender label is found we fall through
+    // unchanged, so this can only add correct evidence, never remove any.
+    if (__csrIsVoiceBubble(row)) {
+      try {
+        var vlabels = row.querySelectorAll?.("[aria-label]") || [];
+        for (var vli = 0; vli < vlabels.length && vli < 24; vli++) {
+          var vlm = String(vlabels[vli].getAttribute("aria-label") || "").match(/^(.{1,40}):$/);
+          if (vlm) {
+            return {
+              fromMe: vlm[1].trim() === "You",
+              proof: "voice_aria_sender"
+            };
+          }
+        }
+      } catch (_) {}
+    }
+
     // Current WhatsApp (verified live, Nov 2026) no longer emits message-in/out
     // classes or true_/false_ data-id prefixes. Each message row instead carries:
     //  (a) a language-independent directional tail icon (tail-out = outgoing,
@@ -4672,6 +4696,26 @@
     var sender = parsed.sender;
     var media = system ? undefined : v762(row);
     var text = v764(row);
+    // Diagnostics only (off by default): when a voice/audio row resolves its
+    // direction WITHOUT a WhatsApp true_/false_ id, dump the actual DOM signals
+    // so a misattributed voice tells us exactly which marker this build uses
+    // (the `icons` list reveals the real tick/tail data-icon names).
+    if (__csrDbg() && (media === "voice" || media === "audio")) {
+      try {
+        __csrDbgLog('vdir', {
+          fromMe: direction.fromMe,
+          proof: direction.proof || '',
+          tailOut: !!row.querySelector('[data-icon="tail-out"]'),
+          tailIn: !!row.querySelector('[data-icon="tail-in"]'),
+          tick: !!row.querySelector('[data-icon="msg-dblcheck"],[data-icon="msg-check"],[data-icon="msg-time"]'),
+          tickLoose: !!row.querySelector('[data-icon*="check"],[data-icon*="status"]'),
+          msgOut: row.classList.contains('message-out') || !!row.querySelector('.message-out'),
+          msgIn: row.classList.contains('message-in') || !!row.querySelector('.message-in'),
+          dur: __lovFmtDuration(__lovVoiceDuration(row) || 0),
+          icons: Array.from(row.querySelectorAll('[data-icon]')).slice(0, 16).map(function (n) { return n.getAttribute('data-icon'); }).join(',')
+        });
+      } catch (e) {}
+    }
     if (!text && !media && !system) {
       // Diagnostics only (off by default): a dropped row that carries audio DOM
       // is a voice the detector missed -- the signal that tells us which matcher

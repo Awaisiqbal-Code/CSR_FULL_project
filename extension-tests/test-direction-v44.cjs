@@ -3,7 +3,7 @@ const script=fs.readFileSync(path.join(__dirname,'../extension/content.js'),'utf
 const a=script.indexOf('function __csrTrustedMessageId(');
 const b=script.indexOf('function __lovStampMs(',a);
 assert(a>0&&b>a,'Corrected WhatsApp message direction helper exists');
-const context={__wceFindDataId:row=>row.id||'',Error};
+const context={__wceFindDataId:row=>row.id||'',__csrIsVoiceBubble:()=>false,Error};
 vm.runInNewContext(script.slice(a,b)+'\nthis.detect=__csrOutgoingRow;',context);
 const row=(id,cls)=>({id,matches:()=>cls==='out'||cls==='in',classList:{contains:key=>key===(cls==='out'?'message-out':'message-in')},closest:()=>null,querySelector:()=>null});
 assert.equal(context.detect(row('true_923@c.us_ABC','none')),true);

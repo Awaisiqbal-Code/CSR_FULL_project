@@ -5,7 +5,7 @@ const end=src.indexOf('  function __lovStampMs(msg, order)',begin);
 assert(begin>0&&end>begin);
 const code=src.slice(begin,end);
 let key='';const root={getBoundingClientRect(){return {width:1000,left:0,right:1000}}};
-const ctx={__csrTrustedMessageId:()=>key,document:{querySelector:()=>root}};
+const ctx={__csrTrustedMessageId:()=>key,__csrIsVoiceBubble:()=>false,document:{querySelector:()=>root}};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 function node({klass='',nested='',rect=null}={}){
  return {id:'',parentElement:null,classList:{contains:k=>klass===k},querySelector:s=>nested===s||nested==='out'&&s==='.message-out'||nested==='in'&&s==='.message-in'?{}:null,

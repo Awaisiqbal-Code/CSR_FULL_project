@@ -12,6 +12,8 @@ assert(start > 0 && end > start, 'direction resolver region found');
 const ctx = {
   // Stub the id finder (defined elsewhere) to read the row's data-id directly.
   __wceFindDataId: el => (el && el.getAttribute ? el.getAttribute('data-id') || '' : ''),
+  // A row is treated as a voice bubble only when the mock marks it so.
+  __csrIsVoiceBubble: el => !!(el && el._voice),
   document: { querySelector: () => null },   // no geometry in the test DOM
 };
 vm.createContext(ctx);
@@ -20,7 +22,7 @@ vm.runInContext(src.slice(start, end) + '\nthis.dir = __csrDirectionEvidence;', 
 function row(opts = {}) {
   const icons = opts.icons || [], aria = opts.aria || [], cls = opts.cls || null, dataId = opts.dataId || null;
   const self = {
-    id: '', parentElement: null,
+    id: '', parentElement: null, _voice: !!opts.voice,
     classList: { contains: c => cls === c },
     getAttribute: k => (k === 'data-id' ? dataId : null),
     querySelector: q => {
@@ -57,6 +59,19 @@ assert.equal(dir(row({ cls: 'message-in' })).fromMe, false, 'message-in wrapper 
 // No evidence at all => null (three-state), so callers fall back to the raw class
 // instead of silently defaulting a real outgoing message to incoming.
 assert.equal(dir(row({})).fromMe, null, 'no evidence => unknown (not a forced incoming)');
+
+// Voice rows: the per-message "You:" label is trusted AHEAD of the group tail,
+// because a grouped voice can inherit a neighbouring run's tail icon. An outgoing
+// voice that has bled in a tail-in but carries its own "You:" must be outgoing.
+const vhit = dir(row({ voice: true, icons: ['tail-in'], aria: ['You:'] }));
+assert.equal(vhit.fromMe, true, 'voice with own "You:" beats a bled-in tail-in');
+assert.equal(vhit.proof, 'voice_aria_sender', 'voice direction proof names the sender label');
+// An incoming voice with its sender label stays incoming.
+assert.equal(dir(row({ voice: true, aria: ['Hammad:'] })).fromMe, false, 'incoming voice "<name>:" => incoming');
+// A voice with NO sender label falls through to the unchanged tail cascade.
+assert.equal(dir(row({ voice: true, icons: ['tail-out'] })).fromMe, true, 'voice w/o aria falls through to tail-out');
+// A NON-voice row with the same tail-in is unaffected (original order preserved).
+assert.equal(dir(row({ icons: ['tail-in'], aria: ['You:'] })).fromMe, false, 'non-voice: tail-in still wins (unchanged)');
 
 // The active row builder must consult the resolver and fall back to the raw class
 // only when evidence is unknown (not silently default a real outgoing to incoming).
