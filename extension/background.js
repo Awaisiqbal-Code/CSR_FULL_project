@@ -7,8 +7,8 @@ const SESSION_KEY='csr.auth';
 const BASE_KEY='csr.apiBase';
 // Hardcoded backend URL so counselors never enter or see it. BEFORE distributing the
 // extension, replace the subdomain below with your real Railway API service URL.
-// Must be a https://<name>.up.railway.app host (or http://127.0.0.1:8000 for local dev).
-const DEFAULT_API_BASE='http://127.0.0.1:8000';
+// Must be a https://<name>.up.railway.app host (or  for local dev).
+const DEFAULT_API_BASE='localhost//8000';
 const LAST_KEY='csr.lastSync';
 // Automatic sync runs TWICE A DAY, at these LOCAL hours (2 PM and 10 PM). Manual sync
 // (the Sync button) is unaffected and can run any time. These alarms fire in the
@@ -100,8 +100,17 @@ async function collectAndSync(){
     const cutoffMs=Date.parse(plan.since_at);
     if(!Number.isFinite(cutoffMs))throw new Error('Invalid sync checkpoint returned by server.');
     const gap=Math.max(0,Date.now()-cutoffMs);
-    // List scan receives an extra day for date-label edge cases. Message loader
-    // still filters against the exact server-issued cutoff.
+    // Message window reaches MSG_LOOKBACK_MS further back than the server
+    // checkpoint. Chat SELECTION (dayRange below) is unchanged -- we still only
+    // open the chats the server checkpoint makes active -- but for each of those
+    // chats the loader pulls up to 3 extra days of history, so a chat that only
+    // just became active still captures its recent-but-never-synced messages.
+    // Anchored to the server-issued cutoff, not Date.now(), so a wrong local PC
+    // clock cannot distort it; the backend de-dupes by fingerprint, so the extra
+    // days never create duplicates.
+    const MSG_LOOKBACK_MS=3*86400000;
+    const msgCutoffMs=cutoffMs-MSG_LOOKBACK_MS;
+    // List scan receives an extra day for date-label edge cases.
     const dayRange=Math.min(730,Math.max(1,Math.ceil(gap/86400000)+1));
     const read=await sendToTab(tab.id,{type:'GET_CHATS',dayRange});
     const unique=new Map();
@@ -123,7 +132,7 @@ async function collectAndSync(){
     };
     for(let i=0;i<ids.length;i+=30){
       const batch=ids.slice(i,i+30);
-      const result=await sendToTab(tab.id,{type:'SCRAPE_CHATS',ids:batch,cutoffMs});
+      const result=await sendToTab(tab.id,{type:'SCRAPE_CHATS',ids:batch,cutoffMs:msgCutoffMs});
       const found=Array.isArray(result.chats)?result.chats:[];
       const missing=Array.isArray(result.skipped)?result.skipped:[];
       const processed=new Set();
@@ -137,7 +146,7 @@ async function collectAndSync(){
         // Identity: the stable WhatsApp id (JID/@lid) the collector read from
         // WhatsApp's internals when available, so two same-name contacts stay in
         // separate conversations; otherwise the name-based matching key as before.
-        rows.push({id:(c.waId?normalized(c.waId):key),title:preferredTitle(names.get(key),c.title),
+        rows.push({id:(c.waId?normalized(c.waId):key),legacy_id:(c.waId?key:''),title:preferredTitle(names.get(key),c.title),
           contact_number:visiblePhone(c.contactNumber,c.contact_number,c.phone,names.get(key),c.title),
           messages:messages.map(m=>({sender:String(m.sender||'').slice(0,160),
             fromMe:Boolean(m.fromMe),text:String(m.text||'').slice(0,100000),

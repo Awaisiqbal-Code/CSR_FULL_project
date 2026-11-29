@@ -40,6 +40,10 @@ class MessageIn(BaseModel):
 class ChatIn(BaseModel):
     title: str = Field(min_length=1,max_length=200)
     id: str = Field(default='',max_length=200)
+    # The name-based key the pre-@lid sync would have used for this contact.
+    # Lets the backend adopt an existing name-keyed conversation when a stable
+    # @lid identity is seen for the first time, instead of creating a duplicate.
+    legacy_id: str = Field(default='',max_length=200)
     contact_number: str = Field(default='',max_length=60)
     messages: list[MessageIn] = Field(default_factory=list,max_length=3000)
     needs_review: bool = False

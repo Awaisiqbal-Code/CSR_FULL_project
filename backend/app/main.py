@@ -379,6 +379,24 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
         # same-name duplicates can be told apart and superseded leftovers archived.
         wa_id=external if external.endswith(('@c.us','@g.us','@lid')) else None
         c=db.scalar(select(models.Conversation).where(models.Conversation.employee_id==user.id,models.Conversation.external_key==key))
+        # First sighting of a contact's stable @lid: adopt the conversation the
+        # pre-@lid (name-keyed) sync created for the same contact, instead of
+        # creating a duplicate row. Only a conversation that has NO wa_id yet is
+        # eligible, so a @lid already assigned is never stolen and genuine
+        # same-name contacts keep their own rows. legacy_id is the exact name key
+        # the old sync used, so the match is precise.
+        if not c and wa_id and (chat.legacy_id or '').strip():
+            legacy_external=chat.legacy_id.strip().casefold()
+            if legacy_external and legacy_external!=external:
+                legacy_key=hashlib.sha256(legacy_external.encode('utf-8')).hexdigest()
+                legacy=db.scalar(select(models.Conversation).where(
+                    models.Conversation.employee_id==user.id,
+                    models.Conversation.external_key==legacy_key,
+                    models.Conversation.wa_id.is_(None)))
+                if legacy:
+                    legacy.external_key=key
+                    legacy.wa_id=wa_id
+                    c=legacy
         if not c:
             c=models.Conversation(employee_id=user.id,external_key=key,title=chat.title,contact_number=chat.contact_number,needs_review=chat.needs_review,review_reason=chat.review_reason,wa_id=wa_id)
             db.add(c);db.flush()
@@ -1097,6 +1115,58 @@ def admin_archived_list(user:models.User=Depends(admin_only),db:Session=Depends(
     archived before reversing it."""
     rows=db.scalars(select(models.Conversation).where(models.Conversation.archived.is_(True)).order_by(models.Conversation.title)).all()
     return {'count':len(rows),'conversations':[{'id':c.id,'title':c.title,'employee_id':c.employee_id} for c in rows]}
+
+
+def _merge_superseded(db,dry_run=True):
+    """Combine a contact split across TWO rows by the name->@lid key change.
+    Within one employee + same title, when EXACTLY ONE conversation carries a
+    wa_id (@lid) and the rest carry none, the wa_id-less rows are the old
+    name-keyed leftovers for the SAME contact: move their messages into the @lid
+    conversation (skipping fingerprints it already has, so no duplicates) and
+    ARCHIVE the emptied leftovers. NON-DESTRUCTIVE — no message or conversation
+    is ever deleted; archiving is reversible via /admin/unarchive-all. A title
+    group with TWO OR MORE @lid rows is a genuine same-name set and is left
+    untouched, so distinct same-name contacts are never merged together."""
+    from collections import defaultdict
+    report={'dry_run':dry_run,'groups_merged':0,'conversations_merged':0,'messages_moved':0,'details':[]}
+    convs=db.scalars(select(models.Conversation).where(models.Conversation.archived.is_(False))).all()
+    groups=defaultdict(list)
+    for c in convs:
+        groups[(c.employee_id,' '.join(str(c.title or '').split()).casefold())].append(c)
+    for group in groups.values():
+        targets=[c for c in group if c.wa_id]
+        leftovers=[c for c in group if not c.wa_id]
+        if len(targets)!=1 or not leftovers:
+            continue
+        target=targets[0]
+        known=set(db.scalars(select(models.Message.fingerprint).where(
+            models.Message.conversation_id==target.id)).all())
+        moved_here=0
+        for lo in leftovers:
+            msgs=db.scalars(select(models.Message).where(models.Message.conversation_id==lo.id)).all()
+            for m in msgs:
+                if m.fingerprint in known:continue
+                known.add(m.fingerprint)
+                moved_here+=1
+                if not dry_run:m.conversation_id=target.id
+            if not dry_run:lo.archived=True
+            report['conversations_merged']+=1
+        report['messages_moved']+=moved_here
+        report['groups_merged']+=1
+        report['details'].append({'title':target.title,'target_id':target.id,
+            'leftovers':len(leftovers),'messages_moved':moved_here})
+    report['details']=report['details'][:100]
+    if not dry_run:db.commit()
+    return report
+
+@app.post('/admin/merge-duplicates')
+def admin_merge_duplicates(dry_run:bool=Query(True),user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
+    """Merge contacts that the name->@lid key change split into two rows: move the
+    old name-keyed row's messages into the @lid row (de-duped by fingerprint) and
+    archive the emptied row. dry_run=true (default) previews what WOULD merge;
+    ?dry_run=false applies it. Reversible via /admin/unarchive-all. Genuine
+    same-name contacts (a title with 2+ @lid rows) are left untouched."""
+    return _merge_superseded(db,dry_run=dry_run)
 
 @app.get('/admin/analytics')
 def admin_analytics(start:date|None=None,end:date|None=None,

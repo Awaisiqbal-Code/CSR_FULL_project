@@ -17,6 +17,7 @@ const ctx = {
   __wceTriple: () => null,
   __wceMake: () => null,
   v459: () => null,            // no time-of-day in the text
+  __csrDbgLog: () => {},       // diagnostics are off by default; stub for the slice
 };
 vm.createContext(ctx);
 vm.runInContext(src.slice(start, end) + '\nthis.resolve = __wceResolve;', ctx);

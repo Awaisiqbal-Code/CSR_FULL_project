@@ -880,6 +880,77 @@
       return v462 * 60 + v463;
     }
   }
+  // CSR: Voice/audio/call bubbles have no data-pre-plain-text and put the
+  // playback DURATION (e.g. 0:01) in their innerText. v459 would read that
+  // MM:SS as the send-time clock. Prefer a real wall-clock time, which always
+  // carries AM/PM; the duration never does. Returns minutes-of-day or null.
+  function __csrClockMins(text) {
+    try {
+      var re = /(\d{1,2}):(\d{2})\s*([ap])\.?\s?m\.?/gi;
+      var m;
+      while ((m = re.exec(String(text || ""))) !== null) {
+        var h = Number(m[1]);
+        var mi = Number(m[2]);
+        var mer = m[3].toLowerCase();
+        if (mer === "p" && h < 12) {
+          h += 12;
+        }
+        if (mer === "a" && h === 12) {
+          h = 0;
+        }
+        if (h <= 23 && mi <= 59) {
+          return h * 60 + mi;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  // CSR: Remove the known media DURATION token as a WHOLE token only, so a 2:30
+  // duration can never corrupt a 12:30 clock substring. Lets a 24h-locale voice
+  // (no AM/PM) still resolve its real clock once the duration is gone.
+  function __csrStripDuration(text, dur) {
+    try {
+      if (!dur) {
+        return text;
+      }
+      var safe = String(dur).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return String(text || "").replace(new RegExp("(^|\\s)" + safe + "(?=\\s|$)", "g"), " ");
+    } catch (e) {
+      return text;
+    }
+  }
+  // CSR: Single source of truth for the minutes-of-day fallback. For non-media
+  // this is exactly the previous v459(stamp || innerText) behavior; only
+  // voice/audio/call gain the duration-safe clock preference.
+  function __csrMsgMins(media, stamp, row, mediaDuration) {
+    var src = stamp || (row && row.innerText) || "";
+    if (media === "voice" || media === "audio" || media === "call") {
+      var clock = __csrClockMins(src);
+      if (clock != null) {
+        return clock;
+      }
+      if (!stamp && mediaDuration) {
+        src = __csrStripDuration(src, mediaDuration);
+      }
+    }
+    return v459(src);
+  }
+  // CSR: Voices carry no data-pre-plain-text timestamp and no text, so the
+  // synthetic de-dup key (timestamp|sender|dir|message|voice|) is identical for
+  // two same-direction voices and the second is dropped as a false duplicate.
+  // Append the bubble's own clock-minute + duration -- both stable per-voice
+  // across scan passes and independent of scroll position -- so distinct voices
+  // stay distinct while the SAME voice keeps one key. A key that is a real
+  // WhatsApp message id (contains no "|") is returned unchanged.
+  function __csrVoiceDedupKey(baseKey, media, minutes, mediaDuration, durationSeconds) {
+    if (media !== "voice" && media !== "audio") {
+      return baseKey;
+    }
+    if (typeof baseKey !== "string" || baseKey.indexOf("|") === -1) {
+      return baseKey;
+    }
+    return baseKey + "|" + (minutes != null ? minutes : "") + "|" + (mediaDuration || "") + "|" + (durationSeconds != null ? durationSeconds : "");
+  }
   function v465(v466) {
     const v467 = {
       OHWeG: function (v468, v469, v470) {
@@ -2058,6 +2129,19 @@
   // Messages whose own timestamp string is unreadable are filled in from their
   // chronological neighbours instead of being discarded. That discard is what
   // made in-range messages disappear from exports with no error.
+  // OFF by default: diagnostics only. Enabled per-tab by running
+  // localStorage.setItem('csr_debug','1') in the WhatsApp Web console, and turned
+  // off again with localStorage.removeItem('csr_debug'). When off it does nothing
+  // and never touches extraction, so normal syncs are unchanged. It exists to
+  // pinpoint WHY a specific voice/message is missed (detection, de-dup, or date)
+  // without loosening the live matchers blindly.
+  function __csrDbg() {
+    try { return localStorage.getItem('csr_debug') === '1'; } catch (e) { return false; }
+  }
+  function __csrDbgLog(tag, obj) {
+    if (!__csrDbg()) return;
+    try { console.log('[CSR-DBG] ' + tag, JSON.stringify(obj)); } catch (e) {}
+  }
   function __wceResolve(msgs, fmt) {
     if (!msgs || !msgs.length) {
       return msgs;
@@ -2109,6 +2193,7 @@
           exact: false,
           inferred: false
         });
+        __csrDbgLog('undated', {media: m.media || 'text', time: m.timestamp || '', tsMs: m.tsMs ?? null, textLen: (m.text || '').length});
       }
     }
     // Backward fill: an undated message is no older than the next dated one.
@@ -4125,7 +4210,7 @@
       if (ts == null && dayMs != null) {
         var mins = null;
         try {
-          mins = v459(stamp || row.innerText || "");
+          mins = __csrMsgMins(media, stamp, row, msg.mediaDuration);
         } catch (e) {}
         ts = mins != null ? dayMs + mins * 60000 : dayMs;
       }
@@ -4185,6 +4270,24 @@
         next = ts[i];
       }
     }
+    // Clock-skew guard. Message times come from WhatsApp's own date labels, so
+    // they are real-time correct even when the local PC clock is wrong. The
+    // future ceiling (endMs) is derived from Date.now(); if the clock LAGS real
+    // time, that ceiling can fall BEFORE a chat's genuine recent messages and
+    // wrongly discard them as "future" -- the "No extractable messages" report
+    // on chats that plainly have recent texts/voices. Never let the ceiling sit
+    // below the newest message actually present: anchor it to that message plus
+    // a day. This only ever RAISES the ceiling, so it keeps more real messages
+    // and never drops any that the old bound would have kept.
+    var __csrMaxTs = null;
+    for (i = 0; i < ts.length; i++) {
+      if (ts[i] != null && isFinite(ts[i]) && (__csrMaxTs == null || ts[i] > __csrMaxTs)) {
+        __csrMaxTs = ts[i];
+      }
+    }
+    if (__csrMaxTs != null && __csrMaxTs + 86400000 > endMs) {
+      endMs = __csrMaxTs + 86400000;
+    }
     var kept = [];
     var unknown = 0;
     for (i = 0; i < arr.length; i++) {
@@ -4226,6 +4329,12 @@
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
+          // Diagnostics only (off by default): a voice dropped here shares its
+          // de-dup key with an earlier message -- the signal that a missed voice
+          // is a key COLLISION, not a detection miss.
+          if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
+            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+          }
           continue;
         }
         seen.add(e.key);
@@ -4564,6 +4673,22 @@
     var media = system ? undefined : v762(row);
     var text = v764(row);
     if (!text && !media && !system) {
+      // Diagnostics only (off by default): a dropped row that carries audio DOM
+      // is a voice the detector missed -- the signal that tells us which matcher
+      // to extend, instead of loosening detection blindly.
+      if (__csrDbg()) {
+        try {
+          __csrDbgLog('drop', {
+            hasAudio: !!row.querySelector('audio'),
+            hasCanvas: !!row.querySelector('canvas'),
+            hasPtt: !!row.querySelector('[data-icon*="ptt"],[data-icon*="audio"]'),
+            hasWave: !!row.querySelector('[class*="wave"],[data-testid*="wave"]'),
+            hasPlay: !!row.querySelector('button,[role="button"],[data-icon*="play"]'),
+            dataId: (row.querySelector('[data-id]') ? (row.querySelector('[data-id]').getAttribute('data-id') || '') : '').slice(0, 44),
+            txt: String(row.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 50)
+          });
+        } catch (e) {}
+      }
       return null;
     }
     var msg = {
@@ -4595,7 +4720,7 @@
     msg.tsMs = __lovStampMs(msg, order);
     var mins = null;
     try {
-      mins = v459(stamp || row.innerText || "");
+      mins = __csrMsgMins(media, stamp, row, msg.mediaDuration);
     } catch (e) {}
     var key = null;
     try {
@@ -4687,7 +4812,7 @@
         dayMs = new Date(msg.tsMs).setHours(0, 0, 0, 0);
       }
       out.push({
-        key: hit.key,
+        key: __csrVoiceDedupKey(hit.key, msg.media, hit.minutes, msg.mediaDuration, msg.durationSeconds),
         message: msg
       });
     }
@@ -4722,6 +4847,12 @@
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
+          // Diagnostics only (off by default): a voice dropped here shares its
+          // de-dup key with an earlier message -- the signal that a missed voice
+          // is a key COLLISION, not a detection miss.
+          if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
+            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+          }
           continue;
         }
         seen.add(e.key);
@@ -5107,6 +5238,12 @@
       for (var i = 0; i < batch.length; i++) {
         var e = batch[i];
         if (seen.has(e.key)) {
+          // Diagnostics only (off by default): a voice dropped here shares its
+          // de-dup key with an earlier message -- the signal that a missed voice
+          // is a key COLLISION, not a detection miss.
+          if (__csrDbg() && e.message && (e.message.media === 'voice' || e.message.media === 'audio')) {
+            __csrDbgLog('dedup-voice', {key: String(e.key).slice(0, 64), time: e.message.timestamp || '', dur: e.message.mediaDuration || ''});
+          }
           continue;
         }
         seen.add(e.key);

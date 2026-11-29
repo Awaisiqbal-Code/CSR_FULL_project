@@ -2,7 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync(__dirname+'/../extension/background.js','utf8');
 const local={'csr.apiBase':'http://127.0.0.1:8000'};
-const session={};const routes=[];const collector=[];
+const session={};const routes=[];const collector=[];const startSinceAt=[];
+const DAY=86400000;
 let listener=null;let lastSuccess=null;let nextRun=1;let fail=false;
 const hooks={};
 const chrome={
@@ -23,6 +24,7 @@ async function fetchStub(url,options){const path=url.replace('http://127.0.0.1:8
  if(path==='/auth/me')return response({id:4,name:'Ali',role:'employee'});
  if(path==='/sync/start'){
    const d=new Date();const cutoff=lastSuccess?new Date(lastSuccess-5*60*1000):new Date(d.getTime()-8*86400000);
+   startSinceAt.push(cutoff.getTime());
    return response({run_id:'run-'+nextRun++,since_at:cutoff.toISOString(),until_at:d.toISOString(),initial:lastSuccess===null});
  }
  if(path==='/sync/chats')return fail?response({detail:'Test network failure'},500):response({conversations_seen:data.chats.length,new_messages:1,needs_review:1});
@@ -46,15 +48,24 @@ function message(type,extra={},url='chrome-extension://abc/popup.html'){
  const first=await message('CSR_SYNC');assert.equal(first.ok,true,first.error);assert.equal(first.initial,true);
  const firstPayload=collector.filter(c=>c.type==='GET_CHATS')[0];assert.ok(firstPayload.dayRange>=8 && firstPayload.dayRange<=10,`unexpected first window ${firstPayload.dayRange}`);
  const scrape=collector.find(c=>c.type==='SCRAPE_CHATS');assert.equal(scrape.ids.length,2);assert.ok(Number.isFinite(scrape.cutoffMs));
+ // Part 2: the per-chat MESSAGE cutoff reaches exactly 3 days further back than
+ // the server checkpoint, so a chat captures recent-but-never-synced history.
+ assert.equal(scrape.cutoffMs,startSinceAt[0]-3*DAY,'message cutoff is 3 days older than the server checkpoint');
  assert.equal(routes.filter(x=>x.path==='/sync/finish').length,1);
  const upload=routes.find(x=>x.path==='/sync/chats');assert.equal(upload.data.unread_count,2);assert.equal(upload.data.chats[1].needs_review,true);assert.ok(upload.data.sync_run_id);
  const second=await message('CSR_SYNC');assert.equal(second.ok,true,second.error);assert.equal(second.initial,false);
  const later=collector.filter(x=>x.type==='GET_CHATS').at(-1);assert.ok(later.dayRange<=2,`unexpected incremental window ${later.dayRange}`);
+ // Chat SELECTION stays narrow (dayRange<=2 above) even though the MESSAGE
+ // window reaches 3 days back -- the two are decoupled, exactly as intended.
+ const laterScrape=collector.filter(c=>c.type==='SCRAPE_CHATS').at(-1);
+ assert.equal(laterScrape.cutoffMs,startSinceAt.at(-1)-3*DAY,'incremental message cutoff also 3 days older than checkpoint');
  fail=true;const broken=await message('CSR_SYNC');assert.equal(broken.ok,false);assert.equal(routes.filter(x=>x.path==='/sync/finish').length,2,'failed sync must not advance watermark');
  assert.equal((await message('CSR_DASHBOARD')).chats,2);
  assert.equal((await message('CSR_AUDIT_CREATE')).ok,false,'employees do not have reporting actions');
  assert.equal(listener({type:'CSR_SYNC'},{url:'https://web.whatsapp.com/'},()=>{}),undefined,'content script cannot read privileged tokens');
  assert.equal(source.includes('CSR_AUTO'),false,'employee cannot change auto sync');
+ assert.ok(/MSG_LOOKBACK_MS=3\*86400000/.test(source),'3-day message lookback constant present');
+ assert.ok(source.includes('cutoffMs:msgCutoffMs'),'scrape uses the widened message cutoff, not the raw checkpoint');
  await hooks.alarm({name:'csr-voice-kick'});
  assert.equal(local['csr.voiceStatus'].state,'failed','Voice queue must distinguish an actual audio-fetch failure from a never-attempted pending record');
  assert.ok(local['csr.voiceStatus'].reason,'Failure reason is available for troubleshooting');
