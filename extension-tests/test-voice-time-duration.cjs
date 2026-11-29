@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('node:assert/strict');
 const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'content.js'), 'utf8');
 const start = src.indexOf('  function parseClockMinutes(');
-const end = src.indexOf('  function v465(', start + 1);
+const end = src.indexOf('  function parseMmSsToMinutes(', start + 1);
 assert(start > 0 && end > start, 'v459..v465 region found');
 
 const ctx = {};

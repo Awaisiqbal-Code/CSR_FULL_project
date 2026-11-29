@@ -1,49 +1,49 @@
 (function () {
-  var v19 = {};
-  var v20 = 0;
-  window.__lovDlAudio__ = function (v21) {
-    return new Promise(function (v25, v26) {
-      if (!v21) {
-        return v26(new Error("no id"));
+  var obj2 = {};
+  var n2 = 0;
+  window.__lovDlAudio__ = function (arg) {
+    return new Promise(function (arg2, arg3) {
+      if (!arg) {
+        return arg3(new Error("no id"));
       }
-      var v27 = ++v20 + "_" + Date.now();
-      var v28 = setTimeout(function () {
-        delete v19[v27];
-        v26(new Error("audio dl timeout"));
+      var val = ++n2 + "_" + Date.now();
+      var result2 = setTimeout(function () {
+        delete obj2[val];
+        arg3(new Error("audio dl timeout"));
       }, 20000);
-      v19[v27] = {
-        resolve: function (v29) {
-          clearTimeout(v28);
-          delete v19[v27];
-          v25(v29);
+      obj2[val] = {
+        resolve: function (arg4) {
+          clearTimeout(result2);
+          delete obj2[val];
+          arg2(arg4);
         },
-        reject: function (v30) {
-          clearTimeout(v28);
-          delete v19[v27];
-          console.error("WCE AUDIO ERROR:", v30);
-          v26(v30);
+        reject: function (arg4) {
+          clearTimeout(result2);
+          delete obj2[val];
+          console.error("WCE AUDIO ERROR:", arg4);
+          arg3(arg4);
         }
       };
-      const v31 = {
+      const obj3 = {
         source: "lov-wa-audio-request",
-        reqId: v27,
-        id: v21
+        reqId: val,
+        id: arg
       };
-      window.postMessage(v31, "*");
+      window.postMessage(obj3, "*");
     });
   };
-  window.addEventListener("message", function (v32) {
-    if (v32.source !== window || !v32.data || v32.data.source !== "lov-wa-audio-response") {
+  window.addEventListener("message", function (arg) {
+    if (arg.source !== window || !arg.data || arg.data.source !== "lov-wa-audio-response") {
       return;
     }
-    var v33 = v19[v32.data.reqId];
-    if (!v33) {
+    var val = obj2[arg.data.reqId];
+    if (!val) {
       return;
     }
-    if (v32.data.error) {
-      v33.reject(new Error(v32.data.error));
+    if (arg.data.error) {
+      val.reject(new Error(arg.data.error));
     } else {
-      v33.resolve(v32.data.data);
+      val.resolve(arg.data.data);
     }
   });
 })();
@@ -81,32 +81,32 @@
   };
 })();
 (function () {
-  var v424 = new Map();
-  var v425 = new Map();
+  var map2 = new Map();
+  var map3 = new Map();
   try {
-    window.addEventListener("message", function (v426) {
-      if (v426.source !== window || !v426.data || v426.data.source !== "lov-wa-store" || !Array.isArray(v426.data.chats)) {
+    window.addEventListener("message", function (arg) {
+      if (arg.source !== window || !arg.data || arg.data.source !== "lov-wa-store" || !Array.isArray(arg.data.chats)) {
         return;
       }
-      var v430 = new Map();
-      var v431 = new Map();
-      for (var v432 = 0; v432 < v426.data.chats.length; v432++) {
-        var v433 = v426.data.chats[v432];
-        if (v433.name) {
-          v430.set(String(v433.name).replace(/\s+/g, " ").trim().toLowerCase(), !!v433.isGroup);
+      var map6 = new Map();
+      var map7 = new Map();
+      for (var i2 = 0; i2 < arg.data.chats.length; i2++) {
+        var val = arg.data.chats[i2];
+        if (val.name) {
+          map6.set(String(val.name).replace(/\s+/g, " ").trim().toLowerCase(), !!val.isGroup);
         }
-        if (v433.id) {
-          v431.set(String(v433.id), !!v433.isGroup);
+        if (val.id) {
+          map7.set(String(val.id), !!val.isGroup);
         }
       }
-      v424 = v430;
-      v425 = v431;
+      map2 = map6;
+      map3 = map7;
     });
     window.postMessage({
       source: "lov-wa-store-request"
     }, "*");
-  } catch (v434) {}
-  var v435 = {
+  } catch (e3) {}
+  var obj2 = {
     image: "<image omitted>",
     video: "<video omitted>",
     audio: "<audio omitted>",
@@ -120,111 +120,111 @@
     deleted: "<message deleted>",
     unknown: "<attachment omitted>"
   };
-  function detectDateOrder(v437) {
+  function detectDateOrder(arg) {
     // WCE-PATCH (A3): decide once per chat and cache. The original recomputed
     // from whatever subset it was handed, so different calls could disagree
     // about the same chat.
     if (__wceFmt) {
       return __wceFmt;
     }
-    __wceFmt = __wceDetectFmt(v437 || []);
+    __wceFmt = __wceDetectFmt(arg || []);
     return __wceFmt;
   }
-  function v438(v437) {
-    var v439 = 0;
-    var v440 = 0;
-    for (var v441 = 0; v441 < v437.length; v441++) {
-      var v442 = v437[v441] && v437[v441].timestamp;
-      if (!v442) {
+  function tallyDateOrder(arg) {
+    var n5 = 0;
+    var n6 = 0;
+    for (var i2 = 0; i2 < arg.length; i2++) {
+      var val = arg[i2] && arg[i2].timestamp;
+      if (!val) {
         continue;
       }
-      var v443 = v442.match(/(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})/);
-      if (!v443) {
+      var m2 = val.match(/(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})/);
+      if (!m2) {
         continue;
       }
-      var v444 = +v443[1];
-      var v445 = +v443[2];
-      if (v444 > 12 && v445 <= 12) {
-        v439++;
-      } else if (v445 > 12 && v444 <= 12) {
-        v440++;
+      var val2 = +m2[1];
+      var val3 = +m2[2];
+      if (val2 > 12 && val3 <= 12) {
+        n5++;
+      } else if (val3 > 12 && val2 <= 12) {
+        n6++;
       }
     }
-    if (v439 > v440) {
+    if (n5 > n6) {
       return "DMY";
     }
-    if (v440 > v439) {
+    if (n6 > n5) {
       return "MDY";
     }
     try {
-      var v446 = (navigator.language || "").toLowerCase();
-      if (v446.indexOf("en-us") === 0 || v446.indexOf("en-ca") === 0) {
+      var result3 = (navigator.language || "").toLowerCase();
+      if (result3.indexOf("en-us") === 0 || result3.indexOf("en-ca") === 0) {
         return "MDY";
       }
-    } catch (v447) {}
+    } catch (e3) {}
     return "DMY";
   }
-  function v448(v449, v450) {
-    if (!v449) {
+  function parseDateString(arg, arg2) {
+    if (!arg) {
       return null;
     }
-    var v451 = v449.match(/(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})/);
-    if (!v451) {
+    var m2 = arg.match(/(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})/);
+    if (!m2) {
       return null;
     }
-    var v452 = +v451[1];
-    var v453 = +v451[2];
-    var v454 = +v451[3];
-    if (v454 < 100) {
-      v454 += 2000;
+    var val = +m2[1];
+    var val2 = +m2[2];
+    var val3 = +m2[3];
+    if (val3 < 100) {
+      val3 += 2000;
     }
-    var v455;
-    var v456;
-    if (v452 > 12 && v453 <= 12) {
-      v455 = v452;
-      v456 = v453;
-    } else if (v453 > 12 && v452 <= 12) {
-      v456 = v452;
-      v455 = v453;
+    var val4;
+    var val5;
+    if (val > 12 && val2 <= 12) {
+      val4 = val;
+      val5 = val2;
+    } else if (val2 > 12 && val <= 12) {
+      val5 = val;
+      val4 = val2;
     } else {
-      var v457 = v450 || "DMY";
-      if (v457 === "MDY") {
-        v456 = v452;
-        v455 = v453;
+      var val6 = arg2 || "DMY";
+      if (val6 === "MDY") {
+        val5 = val;
+        val4 = val2;
       } else {
-        v455 = v452;
-        v456 = v453;
+        val4 = val;
+        val5 = val2;
       }
     }
-    var v458 = new Date(v454, v456 - 1, v455);
-    if (isNaN(v458.getTime())) {
+    var date = new Date(val3, val5 - 1, val4);
+    if (isNaN(date.getTime())) {
       return null;
     } else {
-      return v458;
+      return date;
     }
   }
-  function parseClockMinutes(v460) {
-    let v461 = v460.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
-    if (!v461) {
+  function parseClockMinutes(arg) {
+    let m2 = arg.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i);
+    if (!m2) {
       return null;
     }
-    let v462 = Number(v461[1]);
-    let v463 = Number(v461[2]);
-    let v464 = v461[3]?.toLowerCase();
-    if (v464 === "pm" && v462 < 12) {
-      v462 += 12;
+    let result3 = Number(m2[1]);
+    let result4 = Number(m2[2]);
+    let val = m2[3]?.toLowerCase();
+    if (val === "pm" && result3 < 12) {
+      result3 += 12;
     }
-    if (v464 === "am" && v462 === 12) {
-      v462 = 0;
+    if (val === "am" && result3 === 12) {
+      result3 = 0;
     }
-    if (v462 > 23 || v463 > 59) {
+    if (result3 > 23 || result4 > 59) {
       return null;
     } else {
-      return v462 * 60 + v463;
+      return result3 * 60 + result4;
     }
   }
   // CSR: Voice/audio/call bubbles have no data-pre-plain-text and put the
-  // playback DURATION (e.g. 0:01) in their innerText. v459 would read that
+  // playback DURATION (e.g. 0:01) in their innerText. parseClockMinutes would read that
   // MM:SS as the send-time clock. Prefer a real wall-clock time, which always
   // carries AM/PM; the duration never does. Returns minutes-of-day or null.
   function __csrClockMins(text) {
@@ -263,7 +263,7 @@
     }
   }
   // CSR: Single source of truth for the minutes-of-day fallback. For non-media
-  // this is exactly the previous v459(stamp || innerText) behavior; only
+  // this is exactly the previous parseClockMinutes(stamp || innerText) behavior; only
   // voice/audio/call gain the duration-safe clock preference.
   function __csrMsgMins(media, stamp, row, mediaDuration) {
     var src = stamp || row && row.innerText || "";
@@ -294,170 +294,167 @@
     }
     return baseKey + "|" + (minutes != null ? minutes : "") + "|" + (mediaDuration || "") + "|" + (durationSeconds != null ? durationSeconds : "");
   }
-  function v465(v466) {
-    let v471 = v466.match(/^(\d{1,2}):(\d{2})$/);
-    if (v471) {
-      return Number(v471[1]) * 60 + Number(v471[2]);
+  function parseMmSsToMinutes(arg) {
+    let m2 = arg.match(/^(\d{1,2}):(\d{2})$/);
+    if (m2) {
+      return Number(m2[1]) * 60 + Number(m2[2]);
     } else {
       return null;
     }
   }
-  function v472(v473, v474) {
-    let v475 = v474.keyword?.trim().toLowerCase() ?? "";
-    if (!v475) {
-      return v473;
+  function filterMessagesByKeyword(arg, opts2) {
+    let val = opts2.keyword?.trim().toLowerCase() ?? "";
+    if (!val) {
+      return arg;
     }
-    return v473.filter(function (v476) {
-      return (v476.text ?? "").toLowerCase().includes(v475);
+    return arg.filter(function (msg2) {
+      return (msg2.text ?? "").toLowerCase().includes(val);
     });
   }
-  function v477(v478, v479) {
-    let v480 = [];
-    if (v478.media === "voice") {
-      let v481 = "[Voice message";
-      if (v478.mediaDuration) {
-        v481 += " Â· " + v478.mediaDuration;
+  function renderMessageBody(msg2, arg) {
+    let list2 = [];
+    if (msg2.media === "voice") {
+      let str = "[Voice message";
+      if (msg2.mediaDuration) {
+        str += " Â· " + msg2.mediaDuration;
       }
-      v481 += "]";
-      v480.push(v481);
-    } else if (v478.media) {
-      v480.push(v435[v478.media]);
+      str += "]";
+      list2.push(str);
+    } else if (msg2.media) {
+      list2.push(obj2[msg2.media]);
     }
-    if (v478.text) {
-      v480.push(v478.text);
+    if (msg2.text) {
+      list2.push(msg2.text);
     }
-    return v480.join(" ").trim();
+    return list2.join(" ").trim();
   }
-  function v482(v483, v484) {
-    if (v483.system && !v484.includeSystemMessages) {
+  function formatTextLine(msg2, opts2) {
+    if (msg2.system && !opts2.includeSystemMessages) {
       return "";
     }
-    let v485 = v477(v483, v484);
-    if (!v485 && !v483.system) {
+    let result3 = renderMessageBody(msg2, opts2);
+    if (!result3 && !msg2.system) {
       return "";
     }
-    let v486 = [];
-    if (v484.includeTimestamps && v483.timestamp) {
-      v486.push("[" + v483.timestamp + "]");
+    let list2 = [];
+    if (opts2.includeTimestamps && msg2.timestamp) {
+      list2.push("[" + msg2.timestamp + "]");
     }
-    if (v483.system) {
-      v486.push(v485 || "");
-      return v486.join(" ").trim();
+    if (msg2.system) {
+      list2.push(result3 || "");
+      return list2.join(" ").trim();
     }
-    let v487 = v483.fromMe ? "You" : v483.sender;
-    if (v484.includeSenderNames && v487) {
-      v486.push(v487 + ":");
+    let val = msg2.fromMe ? "You" : msg2.sender;
+    if (opts2.includeSenderNames && val) {
+      list2.push(val + ":");
     }
-    v486.push(v485);
-    return v486.join(" ").trim();
+    list2.push(result3);
+    return list2.join(" ").trim();
   }
-  function v488(v489, v490) {
-    let v491 = v472(v489.messages, v490);
-    if (v490.preserveOrder) {
-      return v491;
+  function orderedMessages(chat2, arg) {
+    let result3 = filterMessagesByKeyword(chat2.messages, arg);
+    if (arg.preserveOrder) {
+      return result3;
     } else {
-      return [...v491].reverse();
+      return [...result3].reverse();
     }
   }
-  function v492(v493, v494) {
-    let v495 = v488(v493, v494).map(v496 => v482(v496, v494)).filter(v497 => v497.length > 0);
-    return v493.title + "\n" + "-".repeat(v493.title.length) + "\n" + v495.join("\n") + "\n";
+  function renderChatText(chat2, arg) {
+    let filtered2 = orderedMessages(chat2, arg).map(arg2 => formatTextLine(arg2, arg)).filter(arg2 => arg2.length > 0);
+    return chat2.title + "\n" + "-".repeat(chat2.title.length) + "\n" + filtered2.join("\n") + "\n";
   }
-  var v498 = "=".repeat(48);
-  function v499(v500, v501) {
-    return v500.map(v513 => {
-      let v514 = v488(v513, v501).map(v515 => v482(v515, v501)).filter(v516 => v516.length > 0);
-      return v498 + "\nCHAT: " + v513.title + "\n" + v498 + "\n\n" + v514.join("\n");
-    }).join("\n\n\n") + "\n\n" + v498 + "\nEND OF EXPORT\n" + v498 + "\n";
+  var result2 = "=".repeat(48);
+  function renderChatsText(arg, arg2) {
+    return arg.map(chat2 => {
+      let filtered2 = orderedMessages(chat2, arg2).map(arg3 => formatTextLine(arg3, arg2)).filter(arg3 => arg3.length > 0);
+      return result2 + "\nCHAT: " + chat2.title + "\n" + result2 + "\n\n" + filtered2.join("\n");
+    }).join("\n\n\n") + "\n\n" + result2 + "\nEND OF EXPORT\n" + result2 + "\n";
   }
-  function v517(v518) {
-    return v518.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  function escapeHtml(arg) {
+    return arg.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function v519(v520, v521) {
-    if (v520.system && !v521.includeSystemMessages) {
+  function renderMessageHtml(msg2, opts2) {
+    if (msg2.system && !opts2.includeSystemMessages) {
       return "";
     }
-    let v522 = v477(v520, v521);
-    if (!v522 && !v520.system) {
+    let result3 = renderMessageBody(msg2, opts2);
+    if (!result3 && !msg2.system) {
       return "";
     }
-    if (v520.system) {
-      return "<div class=\"sys\">" + v517(v522) + "</div>";
+    if (msg2.system) {
+      return "<div class=\"sys\">" + escapeHtml(result3) + "</div>";
     }
-    let v523 = v520.fromMe ? "out" : "in";
-    let v524 = v520.fromMe ? "You" : v520.sender;
-    let v525 = [];
-    if (v521.includeSenderNames && v524) {
-      v525.push("<span class=\"who\">" + v517(v524) + "</span>");
+    let val = msg2.fromMe ? "out" : "in";
+    let val2 = msg2.fromMe ? "You" : msg2.sender;
+    let list2 = [];
+    if (opts2.includeSenderNames && val2) {
+      list2.push("<span class=\"who\">" + escapeHtml(val2) + "</span>");
     }
-    if (v521.includeTimestamps && v520.timestamp) {
-      v525.push("<span class=\"ts\">" + v517(v520.timestamp) + "</span>");
+    if (opts2.includeTimestamps && msg2.timestamp) {
+      list2.push("<span class=\"ts\">" + escapeHtml(msg2.timestamp) + "</span>");
     }
-    return "<div class=\"row " + v523 + "\"><div class=\"bubble\">" + (v525.length ? "<div class=\"meta\">" + v525.join(" ") + "</div>" : "") + "<div class=\"text\">" + v517(v522).replace(/\n/g, "<br>") + "</div></div></div>";
+    return "<div class=\"row " + val + "\"><div class=\"bubble\">" + (list2.length ? "<div class=\"meta\">" + list2.join(" ") + "</div>" : "") + "<div class=\"text\">" + escapeHtml(result3).replace(/\n/g, "<br>") + "</div></div></div>";
   }
-  function v526(v527, v528) {
-    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + v517(v527) + "</title>\n<style>\n  :root { color-scheme: light dark; }\n  body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: #e5ddd5; color: #111; }\n  header { position: sticky; top: 0; background: #075e54; color: #fff; padding: 14px 18px; font-weight: 700; }\n  main { max-width: 780px; margin: 0 auto; padding: 16px; }\n  h2 { font-size: 15px; margin: 24px 0 8px; color: #075e54; }\n  .row { display: flex; margin: 4px 0; }\n  .row.out { justify-content: flex-end; }\n  .bubble { max-width: 78%; padding: 6px 9px; border-radius: 8px; background: #fff; box-shadow: 0 1px 0.5px rgba(0,0,0,.13); }\n  .row.out .bubble { background: #dcf8c6; }\n  .meta { font-size: 11px; color: #667781; margin-bottom: 2px; display: flex; gap: 8px; }\n  .who { font-weight: 700; color: #075e54; }\n  .text { font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }\n  .sys { text-align: center; margin: 10px 0; }\n  .sys::before { content: \"\"; }\n  .sys { font-size: 12px; color: #54656f; background: #fdf4c8; display: inline-block; padding: 4px 10px; border-radius: 6px; }\n  .sys-wrap { text-align: center; }\n</style>\n</head>\n<body>\n<header>WhatsApp Chat Export</header>\n<main>\n" + v528 + "\n</main>\n</body>\n</html>";
+  function wrapHtmlDocument(arg, arg2) {
+    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" + escapeHtml(arg) + "</title>\n<style>\n  :root { color-scheme: light dark; }\n  body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: #e5ddd5; color: #111; }\n  header { position: sticky; top: 0; background: #075e54; color: #fff; padding: 14px 18px; font-weight: 700; }\n  main { max-width: 780px; margin: 0 auto; padding: 16px; }\n  h2 { font-size: 15px; margin: 24px 0 8px; color: #075e54; }\n  .row { display: flex; margin: 4px 0; }\n  .row.out { justify-content: flex-end; }\n  .bubble { max-width: 78%; padding: 6px 9px; border-radius: 8px; background: #fff; box-shadow: 0 1px 0.5px rgba(0,0,0,.13); }\n  .row.out .bubble { background: #dcf8c6; }\n  .meta { font-size: 11px; color: #667781; margin-bottom: 2px; display: flex; gap: 8px; }\n  .who { font-weight: 700; color: #075e54; }\n  .text { font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }\n  .sys { text-align: center; margin: 10px 0; }\n  .sys::before { content: \"\"; }\n  .sys { font-size: 12px; color: #54656f; background: #fdf4c8; display: inline-block; padding: 4px 10px; border-radius: 6px; }\n  .sys-wrap { text-align: center; }\n</style>\n</head>\n<body>\n<header>WhatsApp Chat Export</header>\n<main>\n" + arg2 + "\n</main>\n</body>\n</html>";
   }
-  function v529(v530, v531, v532) {
-    let v533 = v488(v530, v531).map(v534 => v519(v534, v531)).filter(v535 => v535.length > 0).join("\n");
-    return "" + (v532 ? "<h2>" + v517(v530.title) + "</h2>\n" : "") + v533;
+  function renderChatHtml(chat2, arg, arg2) {
+    let str = orderedMessages(chat2, arg).map(arg3 => renderMessageHtml(arg3, arg)).filter(arg3 => arg3.length > 0).join("\n");
+    return "" + (arg2 ? "<h2>" + escapeHtml(chat2.title) + "</h2>\n" : "") + str;
   }
-  function v536(v537, v538) {
-    if ("apFzV" === "apFzV") {
-      return v526(v537.title, v529(v537, v538, false));
-    } else {
-      v539[v540] = true;
-      return v541[v542];
+  function exportChatHtml(chat2, arg) {
+    {
+      return wrapHtmlDocument(chat2.title, renderChatHtml(chat2, arg, false));
     }
   }
-  function v543(v544, v545) {
-    return v526("Combined export", v544.map(v546 => v529(v546, v545, true)).join("\n"));
+  function exportChatsHtml(arg, arg2) {
+    return wrapHtmlDocument("Combined export", arg.map(arg3 => renderChatHtml(arg3, arg2, true)).join("\n"));
   }
-  var v547 = v548 => new Promise(v549 => setTimeout(v549, v548));
-  var v550 = 1200;
-  var v551 = 2500;
-  async function v552(v553, {
-    timeout: v554 = 15000,
-    interval: v555 = 25
+  var sleep = arg => new Promise(arg2 => setTimeout(arg2, arg));
+  var n2 = 1200;
+  var n3 = 2500;
+  async function waitForUi(arg, {
+    timeout: arg2 = 15000,
+    interval: arg3 = 25
   } = {}) {
-    let v556 = Date.now();
+    let result3 = Date.now();
     while (true) {
-      let v557 = v553();
-      if (v557) {
-        return v557;
+      let result4 = arg();
+      if (result4) {
+        return result4;
       }
-      if (Date.now() - v556 > v554) {
+      if (Date.now() - result3 > arg2) {
         throw Error("Timed out waiting for WhatsApp UI");
       }
-      await v547(v555);
+      await sleep(arg3);
     }
   }
-  function v558() {
+  function getChatListPane() {
     return document.querySelector("#pane-side") ?? document.querySelector("[aria-label=\"Chat list\"]") ?? document.querySelector("div[role=\"grid\"]") ?? document.querySelector("[role=\"listitem\"]")?.parentElement ?? null;
   }
-  function v559() {
-    let v560 = v558() ?? document;
-    let v561 = Array.from(v560.querySelectorAll("[role=\"listitem\"]"));
-    if (v561.length === 0) {
-      v561 = Array.from(v560.querySelectorAll("div[role=\"row\"], [role=\"gridcell\"]"));
+  function getChatListRows() {
+    let val = getChatListPane() ?? document;
+    let list2 = Array.from(val.querySelectorAll("[role=\"listitem\"]"));
+    if (list2.length === 0) {
+      list2 = Array.from(val.querySelectorAll("div[role=\"row\"], [role=\"gridcell\"]"));
     }
-    if (v561.length === 0) {
-      let v562 = new Set();
-      v561 = Array.from(v560.querySelectorAll("span[title]")).map(v563 => v563.closest("[role=\"listitem\"], div[role=\"row\"], li")).filter(v564 => !v564 || v562.has(v564) ? false : (v562.add(v564), true));
+    if (list2.length === 0) {
+      let set = new Set();
+      list2 = Array.from(val.querySelectorAll("span[title]")).map(el2 => el2.closest("[role=\"listitem\"], div[role=\"row\"], li")).filter(arg => !arg || set.has(arg) ? false : (set.add(arg), true));
     }
-    return v561;
+    return list2;
   }
-  function v565(v566) {
-    let v567 = v566.querySelector("span[title]");
-    if (v567?.getAttribute("title")) {
-      return v567.getAttribute("title").trim();
+  function getChatTitleFromRow(el2) {
+    let el3 = el2.querySelector("span[title]");
+    if (el3?.getAttribute("title")) {
+      return el3.getAttribute("title").trim();
     } else {
-      return (v566.querySelector("span[dir=\"auto\"]")?.textContent ?? "").trim();
+      return (el2.querySelector("span[dir=\"auto\"]")?.textContent ?? "").trim();
     }
   }
-  function v568(v569) {
-    let v570 = v569.querySelectorAll("span[dir=\"auto\"]");
-    return (v570.length > 1 ? v570[v570.length - 1].textContent?.trim() : "") || undefined;
+  function getChatPreview(nodes2) {
+    let nodes3 = nodes2.querySelectorAll("span[dir=\"auto\"]");
+    return (nodes3.length > 1 ? nodes3[nodes3.length - 1].textContent?.trim() : "") || undefined;
   }
   // Detect whether a WhatsApp chat is currently unread.
   function __wceIsUnreadChat(row) {
@@ -465,7 +462,7 @@
       return false;
     }
     try {
-      var targetName = String(v565(row) || "").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+      var targetName = String(getChatTitleFromRow(row) || "").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
       if (!targetName) {
         return false;
       }
@@ -504,105 +501,84 @@
     }
     return false;
   }
-  function v571(v572) {
+  function isGroupRow(el2) {
     try {
-      let v573 = (v572.querySelector("span[title]")?.getAttribute("title") || "").replace(/\s+/g, " ").trim();
-      if (v573) {
-        let v574 = v424.get(v573.toLowerCase());
-        if (v574 !== undefined) {
-          return v574;
+      let str = (el2.querySelector("span[title]")?.getAttribute("title") || "").replace(/\s+/g, " ").trim();
+      if (str) {
+        let result4 = map2.get(str.toLowerCase());
+        if (result4 !== undefined) {
+          return result4;
         }
       }
-    } catch (v575) {}
-    if (v572.querySelector("[data-icon=\"default-group\"], [data-icon=\"default-group-refreshed\"], [data-icon=\"group\"]")) {
+    } catch (e3) {}
+    if (el2.querySelector("[data-icon=\"default-group\"], [data-icon=\"default-group-refreshed\"], [data-icon=\"group\"]")) {
       return true;
     }
-    let v576 = (v572.getAttribute("aria-label") || "").toLowerCase();
-    if (/\bgroup\b/.test(v576) || /\bgruppe\b/.test(v576) || /\bgrupo\b/.test(v576) || /\bgroupe\b/.test(v576)) {
+    let result3 = (el2.getAttribute("aria-label") || "").toLowerCase();
+    if (/\bgroup\b/.test(result3) || /\bgruppe\b/.test(result3) || /\bgrupo\b/.test(result3) || /\bgroupe\b/.test(result3)) {
       return true;
     }
-    let v577 = v572.querySelectorAll("span[dir=\"auto\"]");
-    let v578 = v577.length > 1 ? (v577[v577.length - 1].textContent || "").trim() : "";
-    let v579 = v578.match(/^([^:\n]{1,40}):\s+\S/);
-    if (v579) {
-      let v580 = v579[1].trim();
-      let v581 = (v572.querySelector("span[title]")?.getAttribute("title") || "").trim();
-      if (v580 && v580.toLowerCase() !== "you" && v580.toLowerCase() !== v581.toLowerCase()) {
+    let nodes2 = el2.querySelectorAll("span[dir=\"auto\"]");
+    let val = nodes2.length > 1 ? (nodes2[nodes2.length - 1].textContent || "").trim() : "";
+    let m2 = val.match(/^([^:\n]{1,40}):\s+\S/);
+    if (m2) {
+      let str = m2[1].trim();
+      let str2 = (el2.querySelector("span[title]")?.getAttribute("title") || "").trim();
+      if (str && str.toLowerCase() !== "you" && str.toLowerCase() !== str2.toLowerCase()) {
         return true;
       }
     }
     return false;
   }
-  function v582(v583) {
-    let v592 = new Set();
-    v583.querySelectorAll("[aria-label]").forEach(v593 => {
-      if ("gAjoj" === "bGHOx") {
-        if (v600.system && !v601.includeSystemMessages) {
-          return "";
-        }
-        let v602 = AmiOmf.cVotQ(v603, v604, v605);
-        if (!v602 && !v606.system) {
-          return "";
-        }
-        if (v607.system) {
-          return "<div class=\"sys\">" + AmiOmf.MgIcs(v608, v602) + "</div>";
-        }
-        let v609 = v610.fromMe ? "out" : "in";
-        let v611 = v612.fromMe ? "You" : v613.sender;
-        let v614 = [];
-        if (v615.includeSenderNames && v611) {
-          v614.push("<span class=\"who\">" + AmiOmf.MgIcs(v616, v611) + "</span>");
-        }
-        if (v617.includeTimestamps && v618.timestamp) {
-          v614.push("<span class=\"ts\">" + v619(v620.timestamp) + "</span>");
-        }
-        return "<div class=\"row " + v609 + "\"><div class=\"bubble\">" + (v614.length ? "<div class=\"meta\">" + v614.join(" ") + "</div>" : "") + "<div class=\"text\">" + v621(v602).replace(/\n/g, "<br>") + "</div></div></div>";
-      } else {
-        let v622 = v593.getAttribute("data-icon") ?? "";
-        if (/label/i.test(v622)) {
-          let v623 = (v593.getAttribute("aria-label") || "").trim();
-          if (v623) {
-            v592.add(v623);
+  function getChatLabels(nodes2) {
+    let set = new Set();
+    nodes2.querySelectorAll("[aria-label]").forEach(el2 => {
+      {
+        let val = el2.getAttribute("data-icon") ?? "";
+        if (/label/i.test(val)) {
+          let str = (el2.getAttribute("aria-label") || "").trim();
+          if (str) {
+            set.add(str);
           }
         }
       }
     });
-    return Array.from(v592);
+    return Array.from(set);
   }
-  function v624(v625) {
-    for (let v629 of v559()) {
-      let v630 = v565(v629);
-      if (!!v630 && !v625.has(v630)) {
-        v625.set(v630, {
-          id: v630,
-          title: v630,
-          preview: v568(v629),
-          isGroup: v571(v629),
-          labels: v582(v629)
+  function collectVisibleChats(arg) {
+    for (let val of getChatListRows()) {
+      let title = getChatTitleFromRow(val);
+      if (!!title && !arg.has(title)) {
+        arg.set(title, {
+          id: title,
+          title: title,
+          preview: getChatPreview(val),
+          isGroup: isGroupRow(val),
+          labels: getChatLabels(val)
         });
       }
     }
   }
-  var v631 = new Map();
-  function v632(v633) {
+  var map4 = new Map();
+  function rememberScrollPositions(scroller2) {
     try {
-      var v634 = v633.scrollTop;
-      for (var v635 of v559()) {
-        var v636 = v637(v565(v635));
-        if (v636) {
-          v631.set(v636, v634);
+      var scrollTop = scroller2.scrollTop;
+      for (var val of getChatListRows()) {
+        var title = normalizeTitleKey(getChatTitleFromRow(val));
+        if (title) {
+          map4.set(title, scrollTop);
         }
       }
-    } catch (v638) {}
+    } catch (e3) {}
   }
-  function v639(v640) {
-    if (v640.scrollHeight > v640.clientHeight + 20) {
-      return v640;
+  function findScrollable(scroller2) {
+    if (scroller2.scrollHeight > scroller2.clientHeight + 20) {
+      return scroller2;
     } else {
-      return Array.from(v640.querySelectorAll("div")).find(v646 => {
-        let v647 = getComputedStyle(v646);
-        return /(auto|scroll)/.test(v647.overflowY) && v646.scrollHeight > v646.clientHeight + 20;
-      }) ?? v640;
+      return Array.from(scroller2.querySelectorAll("div")).find(scroller3 => {
+        let result3 = getComputedStyle(scroller3);
+        return /(auto|scroll)/.test(result3.overflowY) && scroller3.scrollHeight > scroller3.clientHeight + 20;
+      }) ?? scroller2;
     }
   }
   var __LOV_TIME_RE = /^(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s?m?\.?)?$/i;
@@ -668,9 +644,9 @@
     }
     return __lovDayNames()[__lovNorm(t)] !== undefined;
   }
-  function __lovRowLabel(v648) {
+  function __lovRowLabel(nodes2) {
     try {
-      var nodes = v648.querySelectorAll("span,div");
+      var nodes = nodes2.querySelectorAll("span,div");
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i];
         if (n.firstElementChild) {
@@ -689,7 +665,7 @@
   }
   function __lovDateOrder() {
     try {
-      var rows = v559();
+      var rows = getChatListRows();
       var samples = [];
       for (var i = 0; i < rows.length; i++) {
         var l = __lovRowLabel(rows[i]);
@@ -712,7 +688,7 @@
     var limit = Date.now() + 86400000;
     var orders = [order, order === "MDY" ? "DMY" : "MDY"];
     for (var i = 0; i < orders.length; i++) {
-      var d = v448(s, orders[i]);
+      var d = parseDateString(s, orders[i]);
       if (!d) {
         continue;
       }
@@ -755,15 +731,15 @@
     w.setDate(w.getDate() - back);
     return w;
   }
-  function __lovIsPinned(v648) {
+  function __lovIsPinned(el2) {
     try {
-      return !!v648.querySelector("[data-icon=\"pinned\"],[data-icon=\"pinned2\"],[data-icon=\"pinned-refreshed\"],[data-icon=\"status-pinned\"]");
+      return !!el2.querySelector("[data-icon=\"pinned\"],[data-icon=\"pinned2\"],[data-icon=\"pinned-refreshed\"],[data-icon=\"status-pinned\"]");
     } catch (e) {
       return false;
     }
   }
-  function __lovRowState(v648, ctx) {
-    var label = __lovRowLabel(v648);
+  function __lovRowState(arg, ctx) {
+    var label = __lovRowLabel(arg);
     if (!label) {
       return "unknown";
     }
@@ -791,9 +767,9 @@
       }
     } catch (e) {}
     try {
-      var cutoff = v649(opts);
+      var cutoff = getCutoffDate(opts);
       return {
-        days: v650(opts),
+        days: getWindowDays(opts),
         cutoffTime: cutoff.getTime(),
         order: __lovDateOrder(),
         stopAfter: 8,
@@ -807,16 +783,16 @@
       return null;
     }
   }
-  function __lovCollect(v625, ctx) {
+  function __lovCollect(arg, ctx) {
     if (!ctx) {
-      return v624(v625);
+      return collectVisibleChats(arg);
     }
-    var rows = v559();
+    var rows = getChatListRows();
     var trailing = 0;
     ctx.scans++;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var id = v565(row);
+      var id = getChatTitleFromRow(row);
       if (!id) {
         continue;
       }
@@ -825,7 +801,7 @@
         if (!__lovIsPinned(row)) {
           trailing++;
         }
-        if (!v625.has(id)) {
+        if (!arg.has(id)) {
           ctx.skippedIds.add(id);
         }
         continue;
@@ -833,13 +809,13 @@
       if (state === "fresh") {
         trailing = 0;
       }
-      if (!v625.has(id)) {
-        v625.set(id, {
+      if (!arg.has(id)) {
+        arg.set(id, {
           id: id,
           title: id,
-          preview: v568(row),
-          isGroup: v571(row),
-          labels: v582(row)
+          preview: getChatPreview(row),
+          isGroup: isGroupRow(row),
+          labels: getChatLabels(row)
         });
         ctx.kept++;
       }
@@ -850,57 +826,57 @@
   function __lovShouldStop(ctx) {
     return !!ctx && !!(ctx.scans >= ctx.minScans) && !!(ctx.trailingStale >= ctx.stopAfter);
   }
-  async function v651(__lovOpts) {
+  async function runFullExport(__lovOpts) {
     const __lovCtx = await __lovMakeCtx(__lovOpts);
-    let v652 = v639(await v552(() => v559().length > 0 ? v558() : null, {
+    let result3 = findScrollable(await waitForUi(() => getChatListRows().length > 0 ? getChatListPane() : null, {
       timeout: 20000
     }));
-    let v653 = v652.scrollTop;
-    let v654 = new Map();
-    __lovCollect(v654, __lovCtx);
-    v632(v652);
-    v652.scrollTop = 0;
-    v652.dispatchEvent(new Event("scroll", {
+    let scrollTop = result3.scrollTop;
+    let map6 = new Map();
+    __lovCollect(map6, __lovCtx);
+    rememberScrollPositions(result3);
+    result3.scrollTop = 0;
+    result3.dispatchEvent(new Event("scroll", {
       bubbles: true
     }));
-    await v547(60);
-    let v655 = 0;
-    for (let v656 = 0; v656 < v550; v656++) {
-      __lovCollect(v654, __lovCtx);
-      v632(v652);
+    await sleep(60);
+    let n5 = 0;
+    for (let i2 = 0; i2 < n2; i2++) {
+      __lovCollect(map6, __lovCtx);
+      rememberScrollPositions(result3);
       if (__lovShouldStop(__lovCtx)) {
         break;
       }
-      let v657 = Math.max(0, v652.scrollHeight - v652.clientHeight);
-      if (v652.scrollTop >= v657 - 4) {
-        v655 += 1;
-        if (v655 >= 2) {
+      let result4 = Math.max(0, result3.scrollHeight - result3.clientHeight);
+      if (result3.scrollTop >= result4 - 4) {
+        n5 += 1;
+        if (n5 >= 2) {
           break;
         }
-        await v547(60);
+        await sleep(60);
       } else {
-        v655 = 0;
-        v652.scrollTop = Math.min(v657, v652.scrollTop + Math.max(200, v652.clientHeight * 0.8));
-        v652.dispatchEvent(new Event("scroll", {
+        n5 = 0;
+        result3.scrollTop = Math.min(result4, result3.scrollTop + Math.max(200, result3.clientHeight * 0.8));
+        result3.dispatchEvent(new Event("scroll", {
           bubbles: true
         }));
-        await v547(35);
+        await sleep(35);
       }
     }
-    const v658 = {};
+    const obj3 = {};
     function __wceNorm(value) {
       return String(value || "").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
     }
     var __wceUnreadKeys = new Set(Array.from(__lovCtx && __lovCtx.__wceUnreadIds || []).map(__wceNorm));
-    var __wceFinalChats = Array.from(v654.values()).filter(function (chat) {
+    var __wceFinalChats = Array.from(map6.values()).filter(function (chat) {
       return !__wceUnreadKeys.has(__wceNorm(chat && chat.id));
     });
     console.log("[WCE] FINAL FILTERED CHATS:", __wceFinalChats.map(function (c) {
       return c.id;
     }));
-    v658.bubbles = true;
-    v652.scrollTop = v653;
-    v652.dispatchEvent(new Event("scroll", v658));
+    obj3.bubbles = true;
+    result3.scrollTop = scrollTop;
+    result3.dispatchEvent(new Event("scroll", obj3));
     var __wceFinalUnreadSummary = Array.from(__lovCtx && __lovCtx.__wceUnreadSummary || []);
 
     // Keep the latest unread summary available to UI/export/audit code.
@@ -916,35 +892,35 @@
     __wceFinalChats.__wceUnreadSummary = __wceFinalUnreadSummary;
     return __wceFinalChats;
   }
-  function v637(v659) {
-    return v659.replace(/\s+/g, " ").trim().toLowerCase();
+  function normalizeTitleKey(arg) {
+    return arg.replace(/\s+/g, " ").trim().toLowerCase();
   }
-  function v660(v661) {
-    const v662 = {
+  function simulateClick(arg) {
+    const obj3 = {
       bubbles: true,
       cancelable: true,
       view: window
     };
-    let v663 = v662;
-    for (let v664 of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
-      v661.dispatchEvent(new MouseEvent(v664, v663));
+    let val = obj3;
+    for (let val2 of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      arg.dispatchEvent(new MouseEvent(val2, val));
     }
   }
-  async function v665(v666) {
-    let v677 = v637(v666);
-    let v678 = v637(v679());
-    for (let v680 = 0; v680 < 3; v680++) {
-      let v681 = await v682(v666);
-      if (!v681) {
-        throw Error("Chat \"" + v666 + "\" not found in list");
+  async function openChatByTitle(arg) {
+    let title = normalizeTitleKey(arg);
+    let title2 = normalizeTitleKey(getOpenChatTitle());
+    for (let i2 = 0; i2 < 3; i2++) {
+      let val = await findChatRowByTitle(arg);
+      if (!val) {
+        throw Error("Chat \"" + arg + "\" not found in list");
       }
-      v660(v681.querySelector("span[title]") ?? v681.querySelector("[role=\"button\"], [tabindex]") ?? v681);
-      let v683 = await v552(() => {
-        let v684 = v637(v667.xWLMf(v679));
-        if (v684 === v677) {
+      simulateClick(val.querySelector("span[title]") ?? val.querySelector("[role=\"button\"], [tabindex]") ?? val);
+      let val2 = await waitForUi(() => {
+        let title3 = normalizeTitleKey(getOpenChatTitle());
+        if (title3 === title) {
           return true;
         }
-        if (v680 >= 1 && v684 && v684 !== v678 && getMessageRows().length > 0) {
+        if (i2 >= 1 && title3 && title3 !== title2 && getMessageRows().length > 0) {
           return true;
         }
         return null;
@@ -952,144 +928,133 @@
         timeout: 2500,
         interval: 20
       }).catch(() => false);
-      await v552(() => getMessageRows().length > 0 ? true : v686(), {
+      await waitForUi(() => getMessageRows().length > 0 ? true : getMainPane(), {
         timeout: 8000
       });
-      if (v683) {
+      if (val2) {
         return;
       }
-      v678 = v637(v679());
-      await v547(120);
+      title2 = normalizeTitleKey(getOpenChatTitle());
+      await sleep(120);
     }
-    throw Error("WhatsApp did not switch to \"" + v666 + "\"");
+    throw Error("WhatsApp did not switch to \"" + arg + "\"");
   }
-  async function v682(v687) {
-    let v688 = v639(await v552(() => v558(), {
+  async function findChatRowByTitle(arg) {
+    let result3 = findScrollable(await waitForUi(() => getChatListPane(), {
       timeout: 20000
     }));
-    let v689 = v637(v687);
-    let v690 = () => v559().find(v691 => v637(v565(v691)) === v689);
-    let v692 = v690();
-    if (v692) {
-      return v692;
+    let title = normalizeTitleKey(arg);
+    let fn = () => getChatListRows().find(arg2 => normalizeTitleKey(getChatTitleFromRow(arg2)) === title);
+    let result4 = fn();
+    if (result4) {
+      return result4;
     }
-    if (v631.has(v689)) {
-      let v693 = v631.get(v689);
-      if (Math.abs(v693 - v688.scrollTop) > 4) {
-        v688.scrollTop = v693;
-        v688.dispatchEvent(new Event("scroll", {
+    if (map4.has(title)) {
+      let result5 = map4.get(title);
+      if (Math.abs(result5 - result3.scrollTop) > 4) {
+        result3.scrollTop = result5;
+        result3.dispatchEvent(new Event("scroll", {
           bubbles: true
         }));
-        await v547(40);
-        let v694 = v690();
-        if (v694) {
-          return v694;
+        await sleep(40);
+        let result6 = fn();
+        if (result6) {
+          return result6;
         }
       }
     }
-    let v695 = () => Math.max(0, v688.scrollHeight - v688.clientHeight);
-    let v696 = () => Math.max(200, v688.clientHeight * 0.8);
-    let v697 = v688.scrollTop;
-    let v698 = async v699 => {
-      v688.scrollTop = v699;
-      v688.dispatchEvent(new Event("scroll", {
+    let fn2 = () => Math.max(0, result3.scrollHeight - result3.clientHeight);
+    let fn3 = () => Math.max(200, result3.clientHeight * 0.8);
+    let scrollTop = result3.scrollTop;
+    let fn4 = async arg2 => {
+      result3.scrollTop = arg2;
+      result3.dispatchEvent(new Event("scroll", {
         bubbles: true
       }));
-      await v547(40);
+      await sleep(40);
     };
-    for (let v700 = 0; v700 < v550; v700++) {
-      let v701 = v695();
-      if (v688.scrollTop >= v701 - 4) {
+    for (let i2 = 0; i2 < n2; i2++) {
+      let result5 = fn2();
+      if (result3.scrollTop >= result5 - 4) {
         break;
       }
-      await v698(Math.min(v701, v688.scrollTop + v696()));
-      let v702 = v690();
-      if (v702) {
-        return v702;
+      await fn4(Math.min(result5, result3.scrollTop + fn3()));
+      let result6 = fn();
+      if (result6) {
+        return result6;
       }
     }
-    if (v697 > 4) {
-      await v698(0);
-      let v703 = v690();
-      if (v703) {
-        return v703;
+    if (scrollTop > 4) {
+      await fn4(0);
+      let result5 = fn();
+      if (result5) {
+        return result5;
       }
-      for (let v704 = 0; v704 < v550; v704++) {
-        let v705 = v695();
-        if (v688.scrollTop >= v697 || v688.scrollTop >= v705 - 4) {
+      for (let i2 = 0; i2 < n2; i2++) {
+        let result6 = fn2();
+        if (result3.scrollTop >= scrollTop || result3.scrollTop >= result6 - 4) {
           break;
         }
-        await v698(Math.min(v705, v688.scrollTop + v696()));
-        let v706 = v690();
-        if (v706) {
-          return v706;
+        await fn4(Math.min(result6, result3.scrollTop + fn3()));
+        let result7 = fn();
+        if (result7) {
+          return result7;
         }
       }
     }
     return null;
   }
-  function v686() {
+  function getMainPane() {
     return document.querySelector("#main") ?? document.querySelector("div[role=\"application\"]")?.closest("div") ?? null;
   }
-  function v679() {
-    let v707 = v686();
-    let v708 = v707?.querySelector("header span[title]") ?? v707?.querySelector("header span[dir='auto']") ?? null;
-    return v708?.getAttribute("title")?.trim() || v708?.textContent?.trim() || "Chat";
+  function getOpenChatTitle() {
+    let result3 = getMainPane();
+    let val = result3?.querySelector("header span[title]") ?? result3?.querySelector("header span[dir='auto']") ?? null;
+    return val?.getAttribute("title")?.trim() || val?.textContent?.trim() || "Chat";
   }
-  function v709() {
-    let v710 = v686();
-    if (!v710) {
+  function getMessageContainer() {
+    let result3 = getMainPane();
+    if (!result3) {
       return null;
     }
-    let v711 = v710.querySelector("div[role=\"application\"]");
-    if (v711 && v711.querySelector(".message-in, .message-out, div[data-id]")) {
-      return v711;
+    let el2 = result3.querySelector("div[role=\"application\"]");
+    if (el2 && el2.querySelector(".message-in, .message-out, div[data-id]")) {
+      return el2;
     }
-    let v712 = v710.querySelector(".copyable-area");
-    if (v712 && v712.querySelector(".message-in, .message-out, div[data-id]")) {
-      return v712;
+    let el3 = result3.querySelector(".copyable-area");
+    if (el3 && el3.querySelector(".message-in, .message-out, div[data-id]")) {
+      return el3;
     } else {
-      return v710.querySelector(".message-in, .message-out, div[data-id]")?.parentElement ?? v710;
+      return result3.querySelector(".message-in, .message-out, div[data-id]")?.parentElement ?? result3;
     }
   }
-  function v713() {
-    let v721 = v686();
-    if (!v721) {
+  function findMessageScroller() {
+    let result3 = getMainPane();
+    if (!result3) {
       return null;
     }
-    let v722 = Array.from(v721.querySelectorAll("div")).filter(v723 => {
-      if ("sLXvB" !== "sLXvB") {
-        let v726 = bYkdRS.Ausxq(v727) ?? v728;
-        let v729 = v730.from(v726.querySelectorAll("[role=\"listitem\"]"));
-        if (v729.length === 0) {
-          v729 = v731.from(v726.querySelectorAll("div[role=\"row\"], [role=\"gridcell\"]"));
-        }
-        if (v729.length === 0) {
-          let v732 = new v733();
-          v729 = v734.from(v726.querySelectorAll("span[title]")).map(v735 => v735.closest("[role=\"listitem\"], div[role=\"row\"], li")).filter(v736 => !v736 || v732.has(v736) ? false : (v732.add(v736), true));
-        }
-        return v729;
-      } else {
-        let v737 = getComputedStyle(v723);
-        return /(auto|scroll)/.test(v737.overflowY) && v723.scrollHeight > v723.clientHeight + 40;
+    let filtered2 = Array.from(result3.querySelectorAll("div")).filter(scroller2 => {
+      {
+        let result5 = getComputedStyle(scroller2);
+        return /(auto|scroll)/.test(result5.overflowY) && scroller2.scrollHeight > scroller2.clientHeight + 40;
       }
     });
-    let v738 = v722.filter(v739 => v739.querySelector(".message-in, .message-out, div[data-id]"));
-    if (v738.length > 0) {
-      return v738.sort((v740, v741) => v741.scrollHeight - v741.clientHeight - (v740.scrollHeight - v740.clientHeight))[0];
+    let filtered3 = filtered2.filter(el2 => el2.querySelector(".message-in, .message-out, div[data-id]"));
+    if (filtered3.length > 0) {
+      return filtered3.sort((scroller2, scroller3) => scroller3.scrollHeight - scroller3.clientHeight - (scroller2.scrollHeight - scroller2.clientHeight))[0];
     }
-    if (v722.length > 0) {
-      return v722.sort((v742, v743) => v743.scrollHeight - v743.clientHeight - (v742.scrollHeight - v742.clientHeight))[0];
+    if (filtered2.length > 0) {
+      return filtered2.sort((scroller2, scroller3) => scroller3.scrollHeight - scroller3.clientHeight - (scroller2.scrollHeight - scroller2.clientHeight))[0];
     }
-    let v744 = v709();
-    while (v744) {
-      let v745 = getComputedStyle(v744);
-      if (/(auto|scroll)/.test(v745.overflowY) && v744.scrollHeight > v744.clientHeight) {
-        return v744;
+    let result4 = getMessageContainer();
+    while (result4) {
+      let result5 = getComputedStyle(result4);
+      if (/(auto|scroll)/.test(result5.overflowY) && result4.scrollHeight > result4.clientHeight) {
+        return result4;
       }
-      v744 = v744.parentElement;
+      result4 = result4.parentElement;
     }
-    return v721.querySelector(".copyable-area") ?? v721;
+    return result3.querySelector(".copyable-area") ?? result3;
   }
   // WCE-PATCH (VOICE-2026): WhatsApp now keeps the message id on an
   // ancestor (data-testid="conv-msg-...") instead of the inner msg-container.
@@ -1118,76 +1083,76 @@
     }
     return "";
   }
-  function buildSyntheticKey(v747, v748) {
-    return __wceFindDataId(v747) || [v748.timestamp, v748.sender, v748.fromMe ? "out" : "in", v748.system ? "system" : "message", v748.media ?? "", v748.text].join("|");
+  function buildSyntheticKey(arg, msg2) {
+    return __wceFindDataId(arg) || [msg2.timestamp, msg2.sender, msg2.fromMe ? "out" : "in", msg2.system ? "system" : "message", msg2.media ?? "", msg2.text].join("|");
   }
-  function v749(v750) {
-    let v751 = v750.querySelector("img[src^='blob:'], img[src^='data:'], video[src^='blob:'], video[src^='data:'], audio[src^='blob:'], audio[src^='data:']")?.getAttribute("src") ?? undefined;
-    if (v751 && (v751.startsWith("blob:") || v751.startsWith("data:"))) {
-      return v751;
+  function getMediaUrl(el2) {
+    let val = el2.querySelector("img[src^='blob:'], img[src^='data:'], video[src^='blob:'], video[src^='data:'], audio[src^='blob:'], audio[src^='data:']")?.getAttribute("src") ?? undefined;
+    if (val && (val.startsWith("blob:") || val.startsWith("data:"))) {
+      return val;
     } else {
       return undefined;
     }
   }
   function scanRenderedRows() {
-    let v753 = [];
-    for (let v754 of getMessageRows()) {
+    let list2 = [];
+    for (let val of getMessageRows()) {
       // WCE-PATCH (P1): the loading loop rescanned every rendered bubble on
       // each poll and re-ran the full parse over all of them. Results are now
       // cached against the node, so a rescan costs a WeakMap lookup.
-      let __hit = __wceNodeCache.get(v754);
+      let __hit = __wceNodeCache.get(val);
       if (__hit !== undefined) {
         if (__hit !== null) {
-          v753.push(__hit);
+          list2.push(__hit);
         }
         continue;
       }
-      let v755 = isSystemRow(v754);
-      let v757 = v754.classList.contains("message-out");
+      let result3 = isSystemRow(val);
+      let result4 = val.classList.contains("message-out");
       let {
-        timestamp: v758,
-        sender: v759
-      } = parseStampAndSender(v754);
-      let v761 = v755 ? undefined : detectMediaType(v754);
-      let v763 = extractSelectableText(v754);
-      if (!v763 && !v761 && !v755) {
-        __wceNodeCache.set(v754, null);
+        timestamp: result5,
+        sender: result6
+      } = parseStampAndSender(val);
+      let val2 = result3 ? undefined : detectMediaType(val);
+      let result7 = extractSelectableText(val);
+      if (!result7 && !val2 && !result3) {
+        __wceNodeCache.set(val, null);
         continue;
       }
-      let v765 = {
-        timestamp: v758,
-        sender: v759 || (v757 ? "You" : ""),
-        fromMe: v757,
-        text: v755 ? (v754.innerText ?? "").trim() : v763,
-        system: v755,
-        media: v761,
-        mediaUrl: v761 ? v749(v754) : undefined,
-        mediaDuration: v761 === "voice" ? __lovDur__(v754) : undefined
+      let obj3 = {
+        timestamp: result5,
+        sender: result6 || (result4 ? "You" : ""),
+        fromMe: result4,
+        text: result3 ? (val.innerText ?? "").trim() : result7,
+        system: result3,
+        media: val2,
+        mediaUrl: val2 ? getMediaUrl(val) : undefined,
+        mediaDuration: val2 === "voice" ? __lovDur__(val) : undefined
       };
       let __entry = {
-        key: buildSyntheticKey(v754, v765),
-        message: v765
+        key: buildSyntheticKey(val, obj3),
+        message: obj3
       };
       // Only cache fully-rendered bubbles: a node still hydrating can report an
       // empty timestamp, and caching that would freeze the bad value in place.
-      if (v758) {
-        __wceNodeCache.set(v754, __entry);
+      if (result5) {
+        __wceNodeCache.set(val, __entry);
       }
-      v753.push(__entry);
+      list2.push(__entry);
     }
-    return v753;
+    return list2;
   }
-  async function v766(v767) {
-    let v768 = await (await fetch(v767)).blob();
-    return await new Promise((v769, v770) => {
-      let v771 = new FileReader();
-      v771.onload = () => v769(String(v771.result));
-      v771.onerror = () => v770(v771.error ?? Error("read failed"));
-      v771.readAsDataURL(v768);
+  async function fetchAsDataUrl(arg) {
+    let val = await (await fetch(arg)).blob();
+    return await new Promise((arg2, arg3) => {
+      let filereader = new FileReader();
+      filereader.onload = () => arg2(String(filereader.result));
+      filereader.onerror = () => arg3(filereader.error ?? Error("read failed"));
+      filereader.readAsDataURL(val);
     });
   }
-  var v772 = new Map();
-  var v773 = 7;
+  var map5 = new Map();
+  var n4 = 7;
   /* ===================== WCE-PATCH: helpers ===================== */
   // Parsed-bubble cache, keyed on the DOM node. The loading loop rescans the
   // pane constantly; without this, every rescan re-ran the full parse (regex,
@@ -1563,85 +1528,85 @@
 
   /* =================== end WCE-PATCH: helpers =================== */
 
-  function v650(v774) {
-    var v775 = v774 && v774.dayRange;
-    v775 = Number(v775);
-    if (isFinite(v775) && v775 > 0) {
-      return v775;
+  function getWindowDays(opts2) {
+    var val = opts2 && opts2.dayRange;
+    val = Number(val);
+    if (isFinite(val) && val > 0) {
+      return val;
     } else {
-      return v773;
+      return n4;
     }
   }
-  function v776(v777) {
-    var v778 = v650(v777);
-    if (v778 <= 1) {
+  function describeWindow(arg) {
+    var result3 = getWindowDays(arg);
+    if (result3 <= 1) {
       return "last 24 hours";
     } else {
-      return "last " + v778 + " days";
+      return "last " + result3 + " days";
     }
   }
-  function v779(v780, v781) {
-    var v782 = v448(v780.timestamp, v781);
-    if (!v782) {
+  function resolveMessageDate(msg2, arg) {
+    var date = parseDateString(msg2.timestamp, arg);
+    if (!date) {
       return null;
     }
-    var v783 = parseClockMinutes(v780.timestamp);
-    if (v783 != null) {
-      v782 = new Date(v782.getTime());
-      v782.setHours(Math.floor(v783 / 60), v783 % 60, 0, 0);
+    var result3 = parseClockMinutes(msg2.timestamp);
+    if (result3 != null) {
+      date = new Date(date.getTime());
+      date.setHours(Math.floor(result3 / 60), result3 % 60, 0, 0);
     }
-    return v782;
+    return date;
   }
-  function filterByCutoff(v785, v786) {
-    if (!v786) {
-      return v785;
+  function filterByCutoff(arg, arg2) {
+    if (!arg2) {
+      return arg;
     }
     // WCE-PATCH (A1): this read `!!ts && ts >= cutoff`, so any message whose
     // timestamp string failed to parse was dropped outright -- in-range
     // messages vanishing from the export with no error anywhere. Resolve
     // against neighbours first, then compare; anything still unresolvable is
     // kept rather than lost.
-    var v793 = detectDateOrder(v785);
-    __wceResolve(v785, v793);
-    var __cut = v786.getTime();
-    return v785.filter(function (v794) {
-      if (!v794) {
+    var date = detectDateOrder(arg);
+    __wceResolve(arg, date);
+    var __cut = arg2.getTime();
+    return arg.filter(function (arg3) {
+      if (!arg3) {
         return false;
       }
-      var t = __wceGetTs(v794);
+      var t = __wceGetTs(arg3);
       if (t == null) {
         return true;
       }
       return t >= __cut;
     });
   }
-  function v795(v796) {
-    return filterByCutoff(v796, v649());
+  function filterToWindow(arg) {
+    return filterByCutoff(arg, getCutoffDate());
   }
-  function v797(v798, v799) {
-    if (!v799) {
+  function isBeforeCutoff(arg, arg2) {
+    if (!arg2) {
       return false;
     }
-    var v800 = v779(v798, "DMY");
-    var v801 = v779(v798, "MDY");
-    if (!v800 && !v801) {
+    var date = resolveMessageDate(arg, "DMY");
+    var date2 = resolveMessageDate(arg, "MDY");
+    if (!date && !date2) {
       return null;
     }
-    return (!v800 || v800 < v799) && (!v801 || v801 < v799);
+    return (!date || date < arg2) && (!date2 || date2 < arg2);
   }
-  function v802(v803, v804) {
-    var v805 = v797(v803, v804);
-    if (v805 === null) {
+  function keepIfInWindow(arg, arg2) {
+    var result3 = isBeforeCutoff(arg, arg2);
+    if (result3 === null) {
       return true;
     } else {
-      return !v805;
+      return !result3;
     }
   }
-  function v806(v807, v808) {
-    for (let v816 of v807) {
-      let v817 = v797(v816, v808);
-      if (v817 !== null) {
-        return v817;
+  function anyBeforeCutoff(arg, arg2) {
+    for (let val of arg) {
+      let result3 = isBeforeCutoff(val, arg2);
+      if (result3 !== null) {
+        return result3;
       }
     }
     return false;
@@ -1672,11 +1637,11 @@
   //     which is what fixes the truncation, while an inert pane is confirmed
   //     in 2 quick rounds.
   //   * Append-then-reverse instead of unshift, and a per-chat wall clock.
-  async function loadBoundedHistory(v819, v820, v821 = false, v822) {
+  async function loadBoundedHistory(arg, arg2, arg3 = false, arg4) {
     __wceResetFmt();
-    let v823 = v713();
-    if (!v823) {
-      return scanRenderedRows().map(v824 => v824.message);
+    let result3 = findMessageScroller();
+    if (!result3) {
+      return scanRenderedRows().map(arg5 => arg5.message);
     }
     let seen = new Set(); // dedupe keys across rounds
     let olderPages = []; // pages loaded by scrolling up, newest page last
@@ -1708,7 +1673,7 @@
         if ((msg.media === "voice" || msg.media === "audio") && entry.key && String(entry.key).length <= 200 && !String(entry.key).includes("|")) {
           msg.sourceMessageId = String(entry.key);
         }
-        if (v821 && v802(msg, v822)) {
+        if (arg3 && keepIfInWindow(msg, arg4)) {
           mediaQueue.push({
             m: msg,
             k: entry.key
@@ -1723,7 +1688,7 @@
           appendAll(initial, fresh);
         }
       }
-      v819(seen.size);
+      arg(seen.size);
       return fresh.length;
     };
 
@@ -1742,7 +1707,7 @@
     // to inspect its head would put the quadratic cost straight back in.
     const oldestSlice = () => olderPages.length > 0 ? olderPages[olderPages.length - 1] : initial;
     const fireScroll = () => {
-      v823.dispatchEvent(new Event("scroll", {
+      result3.dispatchEvent(new Event("scroll", {
         bubbles: true
       }));
     };
@@ -1770,10 +1735,10 @@
         };
       }
       let baseline = getMessageRows().length;
-      let baseH = v823.scrollHeight;
-      const arrived = () => getMessageRows().length !== baseline || v823.scrollHeight !== baseH;
+      let baseH = result3.scrollHeight;
+      const arrived = () => getMessageRows().length !== baseline || result3.scrollHeight !== baseH;
       let t0 = Date.now();
-      let a = await __wceAwaitMutation(v823, budget(2.5, 250, 1000), arrived, true);
+      let a = await __wceAwaitMutation(result3, budget(2.5, 250, 1000), arrived, true);
       let count = collect(true);
       if (count > 0) {
         let took = Date.now() - t0;
@@ -1794,7 +1759,7 @@
 
       let spent = Date.now() - t0;
       let remaining = Math.max(200, contentBudgetMs - spent);
-      await __wceAwaitMutation(v823, remaining, arrived, false);
+      await __wceAwaitMutation(result3, remaining, arrived, false);
       count = collect(true);
       if (count > 0) {
         let took = Date.now() - t0;
@@ -1809,22 +1774,22 @@
     };
 
     // Prime: jump to the bottom and wait for the first render.
-    v823.scrollTop = v823.scrollHeight;
+    result3.scrollTop = result3.scrollHeight;
     fireScroll();
-    await __wceAwaitMutation(v823, 4000, () => getMessageRows().length > 0, false);
+    await __wceAwaitMutation(result3, 4000, () => getMessageRows().length > 0, false);
     collect(false);
-    let reachedCutoff = !!v822 && !!v806(oldestSlice(), v822);
+    let reachedCutoff = !!arg4 && !!anyBeforeCutoff(oldestSlice(), arg4);
     let softStalls = 0; // pane reacted but produced nothing -> still loading
     let hardStalls = 0; // pane completely inert -> top of history
 
-    for (let i = 0; i < v551 && !reachedCutoff && !v820(); i++) {
+    for (let i = 0; i < n3 && !reachedCutoff && !arg2(); i++) {
       if (budgetExceeded()) {
         break;
       }
-      v823.scrollTop = 0;
+      result3.scrollTop = 0;
       fireScroll();
       let r = await awaitNew(budget(6, 300, 2500));
-      if (v822 && v806(oldestSlice(), v822)) {
+      if (arg4 && anyBeforeCutoff(oldestSlice(), arg4)) {
         reachedCutoff = true;
         break;
       }
@@ -1851,10 +1816,10 @@
         }
       }
       let attempt = softStalls + hardStalls;
-      v823.scrollTop = 24 + attempt * 8;
+      result3.scrollTop = 24 + attempt * 8;
       fireScroll();
-      await v547(60);
-      v823.scrollTop = 0;
+      await sleep(60);
+      result3.scrollTop = 0;
       fireScroll();
 
       // After an inert round the only question is "is it really inert?", which
@@ -1863,7 +1828,7 @@
       if (r2.count > 0) {
         softStalls = 0;
         hardStalls = 0;
-        if (v822 && v806(oldestSlice(), v822)) {
+        if (arg4 && anyBeforeCutoff(oldestSlice(), arg4)) {
           reachedCutoff = true;
           break;
         }
@@ -1877,17 +1842,17 @@
 
     // Final sweep: pick up anything rendered during the last wait.
     collect(true);
-    if (v821 && mediaQueue.length > 0 && !v820()) {
+    if (arg3 && mediaQueue.length > 0 && !arg2()) {
       let cursor = 0;
       let worker = async () => {
         while (true) {
           let idx = cursor++;
-          if (idx >= mediaQueue.length || v820()) {
+          if (idx >= mediaQueue.length || arg2()) {
             return;
           }
           let msg = mediaQueue[idx].m;
           if (msg.mediaUrl) {
-            msg.mediaData = await v766(msg.mediaUrl).catch(() => undefined);
+            msg.mediaData = await fetchAsDataUrl(msg.mediaUrl).catch(() => undefined);
           } else if (msg.media === "voice") {
             msg.mediaData = await (window.__lovDlAudio__ ? window.__lovDlAudio__(mediaQueue[idx].k) : Promise.resolve()).catch(() => undefined);
           }
@@ -1897,7 +1862,7 @@
         length: Math.min(6, mediaQueue.length)
       }, worker));
     }
-    v823.scrollTop = v823.scrollHeight;
+    result3.scrollTop = result3.scrollHeight;
     return assemble();
   }
   // =================== end WCE-PATCH: rewritten loader ===================
@@ -1910,7 +1875,7 @@
   // positives, but genuine event-only rows also disappeared. The second pass
   // now stays inside the active conversation and requires a real call event.
   function getMessageRows() {
-    var root = v709() ?? document;
+    var root = getMessageContainer() ?? document;
     var raw = Array.from(root.querySelectorAll("div.message-in, div.message-out, div[data-id][data-testid^='conv-msg-'], div[data-testid^='conv-msg-'], [data-testid='msg-container'], [data-testid='call-event'], [data-testid='call-log-message'], [data-testid='call-message']"));
     // Do not scan the whole WhatsApp page, group header or Calls tab.
     // Include genuine call rows that lack the usual message-in/out selectors.
@@ -1992,256 +1957,256 @@
     } catch (_) {}
     return result;
   }
-  function v825(v826) {
-    return v826.querySelector("[data-pre-plain-text]") ?? v826.closest("[data-pre-plain-text]") ?? null;
+  function findStampHost(el2) {
+    return el2.querySelector("[data-pre-plain-text]") ?? el2.closest("[data-pre-plain-text]") ?? null;
   }
-  function parseStampAndSender(v829) {
-    let v830 = v825(v829)?.getAttribute("data-pre-plain-text") ?? "";
-    let v831 = v830.match(/^\[(.+?)\]\s*(.*?):\s*$/);
-    if (v831) {
+  function parseStampAndSender(arg) {
+    let val = findStampHost(arg)?.getAttribute("data-pre-plain-text") ?? "";
+    let m2 = val.match(/^\[(.+?)\]\s*(.*?):\s*$/);
+    if (m2) {
       return {
-        timestamp: v831[1].trim(),
-        sender: v831[2].trim()
+        timestamp: m2[1].trim(),
+        sender: m2[2].trim()
       };
     }
-    let v832 = v830.match(/^\[(.+?)\]/);
+    let m3 = val.match(/^\[(.+?)\]/);
     return {
-      timestamp: v832 ? v832[1].trim() : "",
+      timestamp: m3 ? m3[1].trim() : "",
       sender: ""
     };
   }
-  function detectMediaType(v833) {
-    if (v833.querySelector("[data-icon=\"media-cancel\"], [aria-label*=\"This message was deleted\"]")) {
+  function detectMediaType(el2) {
+    if (el2.querySelector("[data-icon=\"media-cancel\"], [aria-label*=\"This message was deleted\"]")) {
       return "deleted";
     }
-    if (v833.querySelector("[data-icon=\"audio-play\"], [data-icon=\"ptt-status\"], audio, button[aria-label=\"Play voice message\"], span[aria-label=\"Voice message\"], div[aria-label=\"Voice note progress slider\"]")) {
+    if (el2.querySelector("[data-icon=\"audio-play\"], [data-icon=\"ptt-status\"], audio, button[aria-label=\"Play voice message\"], span[aria-label=\"Voice message\"], div[aria-label=\"Voice note progress slider\"]")) {
       return "voice";
     }
-    if (v833.querySelector("img[src^='blob:'], img[src^='data:'], [data-icon='media-download'] + img, [aria-label*='Photo']")) {
+    if (el2.querySelector("img[src^='blob:'], img[src^='data:'], [data-icon='media-download'] + img, [aria-label*='Photo']")) {
       return "image";
     }
-    if (v833.querySelector("video, [aria-label*='Video']")) {
+    if (el2.querySelector("video, [aria-label*='Video']")) {
       return "video";
     }
-    if (v833.querySelector("[data-icon=\"sticker\"], [aria-label*=\"Sticker\"]")) {
+    if (el2.querySelector("[data-icon=\"sticker\"], [aria-label*=\"Sticker\"]")) {
       return "sticker";
     }
-    if (v833.querySelector("[data-icon=\"document\"], [data-icon=\"doc\"], [aria-label*=\"Document\"]")) {
+    if (el2.querySelector("[data-icon=\"document\"], [data-icon=\"doc\"], [aria-label*=\"Document\"]")) {
       return "document";
     }
-    if (v833.querySelector("[data-icon=\"poll\"], [aria-label*=\"Poll\"]")) {
+    if (el2.querySelector("[data-icon=\"poll\"], [aria-label*=\"Poll\"]")) {
       return "poll";
     }
-    if (v833.querySelector("[data-icon=\"location\"], [aria-label*=\"Location\"]")) {
+    if (el2.querySelector("[data-icon=\"location\"], [aria-label*=\"Location\"]")) {
       return "location";
     }
-    if (v833.querySelector("[data-icon=\"contact\"], [aria-label*=\"Contact card\"]")) {
+    if (el2.querySelector("[data-icon=\"contact\"], [aria-label*=\"Contact card\"]")) {
       return "contact";
     }
   }
-  function extractSelectableText(v834) {
-    let v835 = Array.from(v834.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
-    if (v835.length > 0) {
-      let v836 = v835.map(v837 => (v837.innerText ?? v837.textContent ?? "").trim()).filter(v838 => v838.length > 0);
-      if (v836.length > 0) {
-        return v836.sort((v839, v840) => v840.length - v839.length)[0];
+  function extractSelectableText(nodes2) {
+    let list2 = Array.from(nodes2.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
+    if (list2.length > 0) {
+      let filtered2 = list2.map(arg => (arg.innerText ?? arg.textContent ?? "").trim()).filter(arg => arg.length > 0);
+      if (filtered2.length > 0) {
+        return filtered2.sort((arg, arg2) => arg2.length - arg.length)[0];
       }
     }
     return "";
   }
-  function isSystemRow(v841) {
+  function isSystemRow(el2) {
     // Current WhatsApp messages no longer always have message-in/message-out
     // or data-pre-plain-text. A conv-msg/msg-container is still a real message,
     // not a system row.
-    if (v841.classList.contains("message-in") || v841.classList.contains("message-out")) {
+    if (el2.classList.contains("message-in") || el2.classList.contains("message-out")) {
       return false;
     }
-    if (v841.matches?.("[data-testid^='conv-msg-']") || v841.querySelector?.("[data-testid='msg-container']")) {
+    if (el2.matches?.("[data-testid^='conv-msg-']") || el2.querySelector?.("[data-testid='msg-container']")) {
       return false;
     }
-    return !v825(v841);
+    return !findStampHost(el2);
   }
   function dedupeScannedMessages() {
-    let v843 = [];
-    let v844 = new Set();
-    for (let v845 of scanRenderedRows()) {
-      if (!v844.has(v845.key)) {
-        v844.add(v845.key);
-        v843.push(v845.message);
+    let list2 = [];
+    let set = new Set();
+    for (let val of scanRenderedRows()) {
+      if (!set.has(val.key)) {
+        set.add(val.key);
+        list2.push(val.message);
       }
     }
-    return v843;
+    return list2;
   }
-  async function v846(v847, v848 = false, v849) {
-    await v552(() => getMessageRows().length > 0 ? true : v686(), {
+  async function collectOpenChatMessages(progress, arg = false, arg2) {
+    await waitForUi(() => getMessageRows().length > 0 ? true : getMainPane(), {
       timeout: 20000
     });
-    let v850 = v679();
-    const v851 = {
+    let title = getOpenChatTitle();
+    const obj3 = {
       phase: "loading",
-      currentTitle: v850,
+      currentTitle: title,
       messagesProcessed: 0
     };
-    v847.emit(v851);
-    let v852 = await loadBoundedHistory(v853 => v847.emit({
+    progress.emit(obj3);
+    let val = await loadBoundedHistory(arg3 => progress.emit({
       phase: "loading",
-      currentTitle: v850,
-      messagesProcessed: v853
-    }), v847.shouldCancel, v848, v849);
-    const v854 = {
+      currentTitle: title,
+      messagesProcessed: arg3
+    }), progress.shouldCancel, arg, arg2);
+    const obj4 = {
       phase: "parsing",
-      currentTitle: v850
+      currentTitle: title
     };
-    v847.emit(v854);
-    let v855 = v852.length > 0 ? v852 : dedupeScannedMessages();
-    const v856 = {
+    progress.emit(obj4);
+    let val2 = val.length > 0 ? val : dedupeScannedMessages();
+    const obj5 = {
       phase: "parsing",
-      currentTitle: v850,
-      messagesProcessed: v855.length
+      currentTitle: title,
+      messagesProcessed: val2.length
     };
-    v847.emit(v856);
+    progress.emit(obj5);
     return {
-      title: v850,
-      messages: v855
+      title: title,
+      messages: val2
     };
   }
-  async function v857(v858, v859, v860 = false, v861) {
-    let v862 = [];
-    let v863 = [];
-    for (let v864 = 0; v864 < v858.length && !v859.shouldCancel(); v864++) {
-      const v865 = {
+  async function exportChatsSequentially(arg, progress, arg2 = false, arg3) {
+    let list2 = [];
+    let list3 = [];
+    for (let i2 = 0; i2 < arg.length && !progress.shouldCancel(); i2++) {
+      const obj3 = {
         phase: "scanning",
-        currentIndex: v864,
-        currentTitle: v858[v864],
-        totalChats: v858.length
+        currentIndex: i2,
+        currentTitle: arg[i2],
+        totalChats: arg.length
       };
-      v859.emit(v865);
-      let v866 = null;
-      let v867 = null;
-      for (let v868 = 0; v868 < 2 && !v859.shouldCancel(); v868++) {
+      progress.emit(obj3);
+      let val = null;
+      let val2 = null;
+      for (let i3 = 0; i3 < 2 && !progress.shouldCancel(); i3++) {
         try {
-          await v665(v858[v864]);
-          v867 = await v869({
-            emit: v870 => v859.emit({
-              ...v870,
-              currentIndex: v864,
-              totalChats: v858.length
+          await openChatByTitle(arg[i2]);
+          val2 = await collectChatWithinWindow({
+            emit: arg4 => progress.emit({
+              ...arg4,
+              currentIndex: i2,
+              totalChats: arg.length
             }),
-            shouldCancel: v859.shouldCancel
-          }, v860, v861, v858[v864]);
+            shouldCancel: progress.shouldCancel
+          }, arg2, arg3, arg[i2]);
           // The chat is open now, so read its stable WhatsApp id (JID/@lid) from
           // WhatsApp's internals — the identity that keeps same-name contacts apart.
           // Retry once if the open chat is still settling, so a bulk sync captures
           // the id for EVERY chat, not just the ones that happened to be ready.
           try {
-            if (v867) {
+            if (val2) {
               var __wid = await window.__wceRequestActiveChatId();
               if (!__wid) {
-                await v547(300);
+                await sleep(300);
                 __wid = await window.__wceRequestActiveChatId();
               }
-              v867.waId = __wid;
+              val2.waId = __wid;
             }
           } catch (e) {}
-          v866 = null;
+          val = null;
           break;
-        } catch (v871) {
-          v866 = v871 instanceof Error ? v871.message : String(v871);
-          v867 = null;
-          await v547(250);
+        } catch (e3) {
+          val = e3 instanceof Error ? e3.message : String(e3);
+          val2 = null;
+          await sleep(250);
         }
       }
-      if (v867) {
-        const v872 = {
-          ...v867
+      if (val2) {
+        const obj4 = {
+          ...val2
         };
-        v872.reqId = v858[v864];
-        v862.push(v872);
+        obj4.reqId = arg[i2];
+        list2.push(obj4);
       } else {
-        const v873 = {
-          id: v858[v864],
-          title: v858[v864],
-          error: v866 || "Could not read this chat"
+        const obj4 = {
+          id: arg[i2],
+          title: arg[i2],
+          error: val || "Could not read this chat"
         };
-        v863.push(v873);
-        const v874 = {
+        list3.push(obj4);
+        const obj5 = {
           phase: "skipped",
-          currentIndex: v864,
-          currentTitle: v858[v864],
-          totalChats: v858.length
+          currentIndex: i2,
+          currentTitle: arg[i2],
+          totalChats: arg.length
         };
-        v859.emit(v874);
+        progress.emit(obj5);
       }
     }
-    v862.skipped = v863;
-    return v862;
+    list2.skipped = list3;
+    return list2;
   }
-  function v875(v876, v877 = "chat") {
-    return (v876.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "") || v877).slice(0, 120);
+  function safeFilename(arg, arg2 = "chat") {
+    return (arg.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/\.+$/, "") || arg2).slice(0, 120);
   }
-  function v878() {
-    let v882 = new Map();
-    return v883 => {
-      let v884 = v882.get(v883) ?? 0;
-      v882.set(v883, v884 + 1);
-      if (v884 === 0) {
-        return v883;
+  function makeUniqueNamer() {
+    let map6 = new Map();
+    return arg => {
+      let val = map6.get(arg) ?? 0;
+      map6.set(arg, val + 1);
+      if (val === 0) {
+        return arg;
       } else {
-        return v883 + " (" + v884 + ")";
+        return arg + " (" + val + ")";
       }
     };
   }
-  function v885(v886, v887, v888) {
-    const v889 = {
+  function downloadTextFile(arg, arg2, arg3) {
+    const obj3 = {
       type: "DOWNLOAD",
-      filename: v886,
-      text: v887,
-      mime: v888
+      filename: arg,
+      text: arg2,
+      mime: arg3
     };
-    return v890(v889);
+    return sendDownloadRequest(obj3);
   }
-  function v891(v892, v893) {
-    const v906 = {
+  function downloadDataUrl(arg, arg2) {
+    const obj3 = {
       type: "DOWNLOAD",
-      filename: v892,
-      dataUrl: v893
+      filename: arg,
+      dataUrl: arg2
     };
-    return v890(v906);
+    return sendDownloadRequest(obj3);
   }
-  function v890(v907) {
-    return new Promise((v912, v913) => {
-      chrome.runtime.sendMessage(v907, v914 => {
-        let v915 = chrome.runtime.lastError;
-        if (v915) {
-          return v913(Error(v915.message));
+  function sendDownloadRequest(arg) {
+    return new Promise((arg2, arg3) => {
+      chrome.runtime.sendMessage(arg, arg4 => {
+        let lastError = chrome.runtime.lastError;
+        if (lastError) {
+          return arg3(Error(lastError.message));
         }
-        if (v914?.ok) {
-          v912();
+        if (arg4?.ok) {
+          arg2();
         } else {
-          v913(v908.FhuSb(Error, v914?.error ?? "Download failed"));
+          arg3(Error(arg4?.error ?? "Download failed"));
         }
       });
     });
   }
-  function v916(v917) {
-    if (v917.format === "html") {
+  function exportFileExtension(opts2) {
+    if (opts2.format === "html") {
       return "html";
     } else {
       return "txt";
     }
   }
-  function v918(v919) {
-    if (v919.format === "html") {
+  function exportMimeType(opts2) {
+    if (opts2.format === "html") {
       return "text/html";
     } else {
       return "text/plain";
     }
   }
-  function v920(v921, v922) {
-    if (v922.format === "html") {
-      return v536(v921, v922);
+  function exportSingleChat(arg, opts2) {
+    if (opts2.format === "html") {
+      return exportChatHtml(arg, opts2);
     } else {
-      return v492(v921, v922);
+      return renderChatText(arg, opts2);
     }
   }
   function __wceGetUnreadSummary() {
@@ -2260,25 +2225,25 @@
         lines.push(i + 1 + ". " + list[i]);
       }
     }
-    lines.push("", v498, "");
+    lines.push("", result2, "");
     return lines.join("\n");
   }
   function __wceUnreadHtmlBlock() {
     var list = __wceGetUnreadSummary();
     var items = list.map(function (item) {
-      return "<li>" + v517(String(item)) + "</li>";
+      return "<li>" + escapeHtml(String(item)) + "</li>";
     }).join("");
     return "<section style=\"margin:0 0 18px;padding:12px 14px;border-radius:8px;background:#fff3cd;color:#111;\"><strong>Unread chats skipped: " + list.length + "</strong>" + (list.length ? "<ol style=\"margin:8px 0 0 20px;padding:0;\">" + items + "</ol>" : "") + "</section>";
   }
-  function v923(v924, v925) {
-    if (v925.format === "html") {
-      var html = v543(v924, v925);
+  function exportAllChats(arg, opts2) {
+    if (opts2.format === "html") {
+      var html = exportChatsHtml(arg, opts2);
       return html.replace("<main>\n", "<main>\n" + __wceUnreadHtmlBlock() + "\n");
     }
-    return __wceUnreadTextBlock() + v499(v924, v925);
+    return __wceUnreadTextBlock() + renderChatsText(arg, opts2);
   }
-  function v926(v927) {
-    let v928 = v927.slice(5, v927.indexOf(";"));
+  function mimeToExtension(arg) {
+    let part = arg.slice(5, arg.indexOf(";"));
     return {
       "image/jpeg": "jpg",
       "image/jpg": "jpg",
@@ -2291,114 +2256,114 @@
       "audio/mpeg": "mp3",
       "audio/mp4": "m4a",
       "audio/wav": "wav"
-    }[v928] ?? (v928.split("/")[1] || "bin");
+    }[part] ?? (part.split("/")[1] || "bin");
   }
-  async function v929(v930, v931) {
-    let v932 = v472(v930.messages, v931).filter(v933 => !!v933.mediaData);
-    if (v932.length === 0) {
+  async function downloadChatMedia(chat2, arg) {
+    let filtered2 = filterMessagesByKeyword(chat2.messages, arg).filter(arg2 => !!arg2.mediaData);
+    if (filtered2.length === 0) {
       return 0;
     }
-    let v934 = v875(v930.title) || "chat";
-    let v935 = 0;
-    for (let v936 = 0; v936 < v932.length; v936++) {
-      let v937 = v932[v936];
-      let v938 = v926(v937.mediaData);
-      let v939 = v934 + "/" + String(v936 + 1).padStart(4, "0") + "-" + (v937.media ?? "media") + "." + v938;
+    let val = safeFilename(chat2.title) || "chat";
+    let n5 = 0;
+    for (let i2 = 0; i2 < filtered2.length; i2++) {
+      let val2 = filtered2[i2];
+      let result3 = mimeToExtension(val2.mediaData);
+      let val3 = val + "/" + String(i2 + 1).padStart(4, "0") + "-" + (val2.media ?? "media") + "." + result3;
       try {
-        await v891(v939, v937.mediaData);
-        v935 += 1;
+        await downloadDataUrl(val3, val2.mediaData);
+        n5 += 1;
       } catch {}
     }
-    return v935;
+    return n5;
   }
-  async function v940(v941, v942) {
-    let v943 = v472(v941.messages, v942).filter(v944 => !!v944.mediaData && (v944.media === "audio" || v944.media === "voice"));
-    if (v943.length === 0) {
+  async function downloadChatAudioMedia(chat2, arg) {
+    let filtered2 = filterMessagesByKeyword(chat2.messages, arg).filter(msg2 => !!msg2.mediaData && (msg2.media === "audio" || msg2.media === "voice"));
+    if (filtered2.length === 0) {
       return 0;
     }
-    let v945 = v875(v941.title) || "chat";
-    let v946 = 0;
-    for (let v947 = 0; v947 < v943.length; v947++) {
-      let v948 = v943[v947];
-      let v949 = v926(v948.mediaData);
-      let v950 = v945 + "/audio/" + String(v947 + 1).padStart(4, "0") + "-" + (v948.media ?? "audio") + "." + v949;
+    let val = safeFilename(chat2.title) || "chat";
+    let n5 = 0;
+    for (let i2 = 0; i2 < filtered2.length; i2++) {
+      let val2 = filtered2[i2];
+      let result3 = mimeToExtension(val2.mediaData);
+      let val3 = val + "/audio/" + String(i2 + 1).padStart(4, "0") + "-" + (val2.media ?? "audio") + "." + result3;
       try {
-        await v891(v950, v948.mediaData);
-        v946 += 1;
+        await downloadDataUrl(val3, val2.mediaData);
+        n5 += 1;
       } catch {}
     }
-    return v946;
+    return n5;
   }
-  async function v951(v952, v953) {
-    let v957 = v878();
-    let v958 = v916(v953);
-    let v959 = v918(v953);
-    let v960 = 0;
-    for (let v961 of v952) {
-      let v962 = v920(v961, v953);
-      await v885(v957(v875(v961.title)) + "." + v958, v962, v959);
-      if (v953.exportMedia) {
-        await v929(v961, v953);
+  async function exportAndDownloadChat(arg, arg2) {
+    let result3 = makeUniqueNamer();
+    let result4 = exportFileExtension(arg2);
+    let result5 = exportMimeType(arg2);
+    let n5 = 0;
+    for (let val of arg) {
+      let result6 = exportSingleChat(val, arg2);
+      await downloadTextFile(result3(safeFilename(val.title)) + "." + result4, result6, result5);
+      if (arg2.exportMedia) {
+        await downloadChatMedia(val, arg2);
       }
-      if (v953.exportAudio) {
-        await v940(v961, v953);
+      if (arg2.exportAudio) {
+        await downloadChatAudioMedia(val, arg2);
       }
-      v960 += 1;
+      n5 += 1;
     }
-    return v960;
+    return n5;
   }
-  async function v963(v964, v965, v966 = "whatsapp-export-combined") {
-    let v967 = v923(v964, v965);
-    let v968 = v916(v965);
-    await v885(v875(v966) + "." + v968, v967, v918(v965));
-    if (v965.exportMedia) {
-      for (let v969 of v964) {
-        await v929(v969, v965);
-      }
-    }
-    if (v965.exportAudio) {
-      for (let v970 of v964) {
-        await v940(v970, v965);
+  async function exportAndDownloadAllChats(arg, arg2, arg3 = "whatsapp-export-combined") {
+    let result3 = exportAllChats(arg, arg2);
+    let result4 = exportFileExtension(arg2);
+    await downloadTextFile(safeFilename(arg3) + "." + result4, result3, exportMimeType(arg2));
+    if (arg2.exportMedia) {
+      for (let val of arg) {
+        await downloadChatMedia(val, arg2);
       }
     }
+    if (arg2.exportAudio) {
+      for (let val of arg) {
+        await downloadChatAudioMedia(val, arg2);
+      }
+    }
   }
-  var v971 = false;
-  function v649(v972) {
-    let v973 = v650(v972);
+  var flag = false;
+  function getCutoffDate(arg) {
+    let result3 = getWindowDays(arg);
     // WCE-PATCH (A2): this used a rolling 24h window for dayRange <= 1 but a
     // midnight-aligned one for anything larger, so "last 7 days" actually
     // returned up to 8 calendar days. One rolling window for every range now,
     // matching the "last N days" wording the UI shows.
-    return new Date(Date.now() - v973 * 86400000);
+    return new Date(Date.now() - result3 * 86400000);
   }
-  function v974(v975) {
-    const v976 = {
+  function sendProgress(arg) {
+    const obj3 = {
       type: "PROGRESS",
-      progress: v975
+      progress: arg
     };
-    let v977 = v976;
-    chrome.runtime.sendMessage(v977).catch(() => undefined);
+    let val = obj3;
+    chrome.runtime.sendMessage(val).catch(() => undefined);
   }
-  function v978(v979) {
+  function makeSingleChatProgress(arg) {
     return {
-      emit: v980 => v974({
+      emit: arg2 => sendProgress({
         totalChats: 1,
         currentIndex: 0,
         currentTitle: "",
         messagesProcessed: 0,
-        ...v979,
-        ...v980
+        ...arg,
+        ...arg2
       }),
-      shouldCancel: () => v971
+      shouldCancel: () => flag
     };
   }
-  chrome.runtime.onMessage.addListener((v981, v982, v983) => {
+  chrome.runtime.onMessage.addListener((opts2, arg, arg2) => {
     (async () => {
       try {
-        switch (v981.type) {
+        switch (opts2.type) {
           case "CSR_FETCH_VOICE":
             {
-              const sourceId = String(v981.sourceMessageId || "");
+              const sourceId = String(opts2.sourceMessageId || "");
               if (!sourceId || sourceId.length > 500) {
                 throw new Error("Voice source ID missing");
               }
@@ -2412,26 +2377,26 @@
               if (dataUrl.length > 5600000) {
                 throw new Error("Voice exceeds the 4 MiB upload limit");
               }
-              v983({
+              arg2({
                 ok: true,
                 dataUrl
               });
               return;
             }
           case "PING":
-            v983({
+            arg2({
               ok: true,
               type: "PONG"
             });
             return;
           case "GET_CHATS":
             {
-              const __wceDays = Number(v981.dayRange);
-              const __wceChats = await v651(Number.isFinite(__wceDays) && __wceDays > 0 ? {
+              const __wceDays = Number(opts2.dayRange);
+              const __wceChats = await runFullExport(Number.isFinite(__wceDays) && __wceDays > 0 ? {
                 dayRange: Math.min(730, Math.ceil(__wceDays))
               } : undefined);
               const __wceUnreadChats = Array.from(__wceChats && __wceChats.__wceUnreadSummary || window.__wceLastUnreadSummary || []);
-              v983({
+              arg2({
                 ok: true,
                 type: "CHATS",
                 chats: __wceChats,
@@ -2442,42 +2407,42 @@
             }
           case "SCRAPE_CURRENT":
             {
-              v971 = false;
-              let v990 = await v869(v978({
+              flag = false;
+              let val = await collectChatWithinWindow(makeSingleChatProgress({
                 totalChats: 1
               }));
-              const v991 = {
+              const obj3 = {
                 totalChats: 1,
                 currentIndex: 0,
-                currentTitle: v990.title,
-                messagesProcessed: v990.messages.length,
+                currentTitle: val.title,
+                messagesProcessed: val.messages.length,
                 phase: "done"
               };
-              v974(v991);
-              v983({
+              sendProgress(obj3);
+              arg2({
                 ok: true,
                 type: "SCRAPED",
-                chats: [v990]
+                chats: [val]
               });
               return;
             }
           case "SCRAPE_CHATS":
             {
-              v971 = false;
-              let v992 = await v857(v981.ids, v978({
-                totalChats: v981.ids.length
-              }), false, Number.isFinite(Number(v981.cutoffMs)) && Number(v981.cutoffMs) > 946684800000 ? new Date(Number(v981.cutoffMs)) : v981.windowHours === 25 ? new Date(Date.now() - 90000000) : undefined);
-              v974({
-                totalChats: v981.ids.length,
-                currentIndex: v981.ids.length,
+              flag = false;
+              let val = await exportChatsSequentially(opts2.ids, makeSingleChatProgress({
+                totalChats: opts2.ids.length
+              }), false, Number.isFinite(Number(opts2.cutoffMs)) && Number(opts2.cutoffMs) > 946684800000 ? new Date(Number(opts2.cutoffMs)) : opts2.windowHours === 25 ? new Date(Date.now() - 90000000) : undefined);
+              sendProgress({
+                totalChats: opts2.ids.length,
+                currentIndex: opts2.ids.length,
                 currentTitle: "",
-                messagesProcessed: v992.reduce((v993, v994) => v993 + v994.messages.length, 0),
-                phase: v971 ? "cancelled" : "done"
+                messagesProcessed: val.reduce((arg3, chat2) => arg3 + chat2.messages.length, 0),
+                phase: flag ? "cancelled" : "done"
               });
-              v983({
+              arg2({
                 ok: true,
                 type: "SCRAPED",
-                chats: v992.map(function (chat) {
+                chats: val.map(function (chat) {
                   const msgs = chat.messages || [];
                   __wceResolve(msgs, __wceDetectFmt(msgs));
                   return {
@@ -2492,280 +2457,274 @@
                     })
                   };
                 }),
-                skipped: v992.skipped || []
+                skipped: val.skipped || []
               });
               return;
             }
           case "EXPORT_CURRENT":
             {
-              v971 = false;
-              let v995 = !!v981.options.exportMedia || !!v981.options.exportAudio;
-              let v996 = v772.get(v637(v679()));
-              let v997 = v649(v981.options);
-              let v998;
-              if (v996 && Date.now() - v996.cachedAt < 900000 && (v996.hasMedia || !v995) && v996.cutoff != null && v996.cutoff <= v997.getTime()) {
-                v998 = {
-                  title: v996.title,
-                  messages: filterByCutoff(v996.messages, v997)
+              flag = false;
+              let val = !!opts2.options.exportMedia || !!opts2.options.exportAudio;
+              let result3 = map5.get(normalizeTitleKey(getOpenChatTitle()));
+              let date = getCutoffDate(opts2.options);
+              let val2;
+              if (result3 && Date.now() - result3.cachedAt < 900000 && (result3.hasMedia || !val) && result3.cutoff != null && result3.cutoff <= date.getTime()) {
+                val2 = {
+                  title: result3.title,
+                  messages: filterByCutoff(result3.messages, date)
                 };
-                const v999 = {
+                const obj5 = {
                   totalChats: 1,
                   currentIndex: 1,
-                  currentTitle: v998.title,
-                  messagesProcessed: v998.messages.length,
+                  currentTitle: val2.title,
+                  messagesProcessed: val2.messages.length,
                   phase: "done"
                 };
-                v974(v999);
+                sendProgress(obj5);
               } else {
-                v998 = await v869(v978({
+                val2 = await collectChatWithinWindow(makeSingleChatProgress({
                   totalChats: 1
-                }), v981.options.exportMedia || v981.options.exportAudio, v997);
+                }), opts2.options.exportMedia || opts2.options.exportAudio, date);
               }
-              if (!v998.messages || v998.messages.length === 0) {
-                const v1000 = {
+              if (!val2.messages || val2.messages.length === 0) {
+                const obj5 = {
                   totalChats: 1,
                   currentIndex: 1,
-                  currentTitle: v998.title,
+                  currentTitle: val2.title,
                   messagesProcessed: 0,
-                  phase: v971 ? "cancelled" : "done"
+                  phase: flag ? "cancelled" : "done"
                 };
-                v974(v1000);
-                v983({
+                sendProgress(obj5);
+                arg2({
                   ok: true,
                   type: "EXPORTED",
-                  summary: "\"" + v998.title + "\" has no messages in the " + v776(v981.options) + " â€” nothing exported."
+                  summary: "\"" + val2.title + "\" has no messages in the " + describeWindow(opts2.options) + " â€” nothing exported."
                 });
                 return;
               }
-              await v951([v998], v981.options);
-              const v1001 = {
+              await exportAndDownloadChat([val2], opts2.options);
+              const obj3 = {
                 totalChats: 1,
                 currentIndex: 1,
-                currentTitle: v998.title,
-                messagesProcessed: v998.messages.length,
-                phase: v971 ? "cancelled" : "done"
+                currentTitle: val2.title,
+                messagesProcessed: val2.messages.length,
+                phase: flag ? "cancelled" : "done"
               };
-              v974(v1001);
-              const v1002 = {
+              sendProgress(obj3);
+              const obj4 = {
                 ok: true,
                 type: "EXPORTED",
-                summary: "Done successfully â€” exported \"" + v998.title + "\" (" + v998.messages.length + " messages)."
+                summary: "Done successfully â€” exported \"" + val2.title + "\" (" + val2.messages.length + " messages)."
               };
-              v983(v1002);
+              arg2(obj4);
               return;
             }
           case "EXPORT_CHATS":
             {
-              v971 = false;
-              let v1003 = !!v981.options.exportMedia || !!v981.options.exportAudio;
-              let v1004 = 900000;
-              let v1005 = [];
-              let v1006 = [];
-              let v1007 = v649(v981.options);
-              let v1008 = v1007.getTime();
-              for (let v1009 of v981.ids) {
-                let v1010 = v772.get(v637(v1009));
-                if (v1010 && Date.now() - v1010.cachedAt < v1004 && (v1010.hasMedia || !v1003) && v1010.cutoff != null && v1010.cutoff <= v1008) {
-                  v1006.push({
-                    id: v1009,
-                    title: v1010.title,
-                    messages: filterByCutoff(v1010.messages, v1007)
+              flag = false;
+              let val = !!opts2.options.exportMedia || !!opts2.options.exportAudio;
+              let n5 = 900000;
+              let list2 = [];
+              let list3 = [];
+              let date = getCutoffDate(opts2.options);
+              let result3 = date.getTime();
+              for (let val8 of opts2.ids) {
+                let result7 = map5.get(normalizeTitleKey(val8));
+                if (result7 && Date.now() - result7.cachedAt < n5 && (result7.hasMedia || !val) && result7.cutoff != null && result7.cutoff <= result3) {
+                  list3.push({
+                    id: val8,
+                    title: result7.title,
+                    messages: filterByCutoff(result7.messages, date)
                   });
                 } else {
-                  v1005.push(v1009);
+                  list2.push(val8);
                 }
               }
-              const v1011 = {
-                totalChats: v981.ids.length,
-                currentIndex: v1006.length
+              const obj3 = {
+                totalChats: opts2.ids.length,
+                currentIndex: list3.length
               };
-              let v1012 = v1005.length > 0 ? await v857(v1005, v978(v1011), v1003, v1007) : [];
-              let v1013 = v1012.skipped || [];
-              let v1014 = Array.prototype.slice.call(v1012);
-              let v1015 = new Array(v1014.length).fill(false);
-              let v1016 = v1017 => {
-                for (let v1018 = 0; v1018 < v1014.length; v1018++) {
-                  if (!v1015[v1018] && v1014[v1018].reqId === v1017) {
-                    v1015[v1018] = true;
-                    return v1014[v1018];
+              let val2 = list2.length > 0 ? await exportChatsSequentially(list2, makeSingleChatProgress(obj3), val, date) : [];
+              let val3 = val2.skipped || [];
+              let result4 = Array.prototype.slice.call(val2);
+              let result5 = new Array(result4.length).fill(false);
+              let fn = arg3 => {
+                for (let i2 = 0; i2 < result4.length; i2++) {
+                  if (!result5[i2] && result4[i2].reqId === arg3) {
+                    result5[i2] = true;
+                    return result4[i2];
                   }
                 }
-                let v1019 = v637(v1017);
-                for (let v1020 = 0; v1020 < v1014.length; v1020++) {
-                  if (!v1015[v1020] && v637(v1014[v1020].title) === v1019) {
-                    v1015[v1020] = true;
-                    return v1014[v1020];
+                let title = normalizeTitleKey(arg3);
+                for (let i2 = 0; i2 < result4.length; i2++) {
+                  if (!result5[i2] && normalizeTitleKey(result4[i2].title) === title) {
+                    result5[i2] = true;
+                    return result4[i2];
                   }
                 }
                 return null;
               };
-              let v1021 = [];
-              let v1022 = [];
-              for (let v1023 of v981.ids) {
-                let v1024 = v1006.find(v1025 => v1025.id === v1023);
-                if (v1024) {
-                  const v1026 = {
-                    title: v1024.title || v1023,
-                    messages: v1024.messages || []
+              let list4 = [];
+              let list5 = [];
+              for (let val8 of opts2.ids) {
+                let result7 = list3.find(arg3 => arg3.id === val8);
+                if (result7) {
+                  const obj5 = {
+                    title: result7.title || val8,
+                    messages: result7.messages || []
                   };
-                  v1021.push(v1026);
+                  list4.push(obj5);
                   continue;
                 }
-                let v1027 = v1016(v1023);
-                if (v1027) {
-                  const v1028 = {
-                    title: v1027.title || v1023,
-                    messages: v1027.messages || []
+                let result8 = fn(val8);
+                if (result8) {
+                  const obj5 = {
+                    title: result8.title || val8,
+                    messages: result8.messages || []
                   };
-                  v1021.push(v1028);
-                } else if (!v1013.some(v1029 => v1029.id === v1023)) {
-                  v1022.push(v1023);
+                  list4.push(obj5);
+                } else if (!val3.some(arg3 => arg3.id === val8)) {
+                  list5.push(val8);
                 }
               }
-              for (let v1030 = 0; v1030 < v1014.length; v1030++) {
-                if (!v1015[v1030] && v1014[v1030].messages && v1014[v1030].messages.length > 0) {
-                  v1015[v1030] = true;
-                  v1021.push({
-                    title: v1014[v1030].title || v1014[v1030].reqId || "Chat",
-                    messages: v1014[v1030].messages
+              for (let i2 = 0; i2 < result4.length; i2++) {
+                if (!result5[i2] && result4[i2].messages && result4[i2].messages.length > 0) {
+                  result5[i2] = true;
+                  list4.push({
+                    title: result4[i2].title || result4[i2].reqId || "Chat",
+                    messages: result4[i2].messages
                   });
                 }
               }
-              let v1031 = v1021.filter(v1032 => !v1032.messages || v1032.messages.length === 0);
-              v1021 = v1021.filter(v1033 => v1033.messages && v1033.messages.length > 0);
-              let v1034 = v1021.reduce((v1035, v1036) => v1035 + v1036.messages.length, 0);
-              if (v1021.length > 0) {
-                if (v981.mode === "combined") {
-                  await v963(v1021, v981.options);
+              let filtered2 = list4.filter(chat2 => !chat2.messages || chat2.messages.length === 0);
+              list4 = list4.filter(chat2 => chat2.messages && chat2.messages.length > 0);
+              let result6 = list4.reduce((arg3, chat2) => arg3 + chat2.messages.length, 0);
+              if (list4.length > 0) {
+                if (opts2.mode === "combined") {
+                  await exportAndDownloadAllChats(list4, opts2.options);
                 } else {
-                  await v951(v1021, v981.options);
+                  await exportAndDownloadChat(list4, opts2.options);
                 }
               }
-              const v1037 = {
-                totalChats: v981.ids.length,
-                currentIndex: v1021.length,
+              const obj4 = {
+                totalChats: opts2.ids.length,
+                currentIndex: list4.length,
                 currentTitle: "",
-                messagesProcessed: v1034,
-                phase: v971 ? "cancelled" : "done"
+                messagesProcessed: result6,
+                phase: flag ? "cancelled" : "done"
               };
-              v974(v1037);
-              let v1038 = v1013.length > 0 ? " Skipped " + v1013.length + " chat" + (v1013.length > 1 ? "s" : "") + " that couldn't be opened (" + v1013.map(v1039 => v1039.title).join(", ") + ")." : "";
-              let v1040 = v1006.length > 0 ? " (" + v1006.length + " loaded instantly from cache.)" : "";
-              let v1041 = v1031.length > 0 ? " Skipped " + v1031.length + " chat" + (v1031.length > 1 ? "s" : "") + " with no messages in the " + v776(v981.options) + "." : "";
-              let v1042 = v1022.length > 0 ? " Could not read " + v1022.length + " chat" + (v1022.length > 1 ? "s" : "") + " (" + v1022.join(", ") + ") â€” try again with WhatsApp Web in the foreground." : "";
-              v983({
+              sendProgress(obj4);
+              let val4 = val3.length > 0 ? " Skipped " + val3.length + " chat" + (val3.length > 1 ? "s" : "") + " that couldn't be opened (" + val3.map(chat2 => chat2.title).join(", ") + ")." : "";
+              let val5 = list3.length > 0 ? " (" + list3.length + " loaded instantly from cache.)" : "";
+              let val6 = filtered2.length > 0 ? " Skipped " + filtered2.length + " chat" + (filtered2.length > 1 ? "s" : "") + " with no messages in the " + describeWindow(opts2.options) + "." : "";
+              let val7 = list5.length > 0 ? " Could not read " + list5.length + " chat" + (list5.length > 1 ? "s" : "") + " (" + list5.join(", ") + ") â€” try again with WhatsApp Web in the foreground." : "";
+              arg2({
                 ok: true,
                 type: "EXPORTED",
-                summary: (v1021.length === 0 ? "No chats had messages in the " + v776(v981.options) + " â€” nothing exported." : v981.mode === "combined" ? "Done successfully â€” exported " + v1021.length + " chat" + (v1021.length > 1 ? "s" : "") + " (" + v1034 + " messages) into one combined file." : "Done successfully â€” exported " + v1021.length + " chat" + (v1021.length > 1 ? "s" : "") + " (" + v1034 + " messages) as separate files.") + v1040 + v1041 + v1042 + v1038,
-                skipped: v1013
+                summary: (list4.length === 0 ? "No chats had messages in the " + describeWindow(opts2.options) + " â€” nothing exported." : opts2.mode === "combined" ? "Done successfully â€” exported " + list4.length + " chat" + (list4.length > 1 ? "s" : "") + " (" + result6 + " messages) into one combined file." : "Done successfully â€” exported " + list4.length + " chat" + (list4.length > 1 ? "s" : "") + " (" + result6 + " messages) as separate files.") + val5 + val6 + val7 + val4,
+                skipped: val3
               });
               return;
             }
           case "PRELOAD_CHATS":
             {
-              v971 = false;
-              let v1043 = !!v981.options && (!!v981.options.exportMedia || !!v981.options.exportAudio);
-              let v1044 = v981.ids && v981.ids.length ? v981.ids : (await v651()).map(v1045 => v1045.id);
-              let v1046 = v649(v981.options);
-              let v1047 = v1046.getTime();
-              let v1048 = 0;
-              let v1049 = v1044.length;
-              let v1050 = [];
-              for (let v1051 = 0; v1051 < v1044.length && !v971; v1051++) {
-                let v1052 = v1044[v1051];
-                let v1053 = v772.get(v637(v1052));
-                if (v1053 && Date.now() - v1053.cachedAt < 900000 && (v1053.hasMedia || !v1043) && v1053.cutoff != null && v1053.cutoff <= v1047) {
-                  v1048 += 1;
-                  const v1054 = {
-                    totalChats: v1049,
-                    currentIndex: v1051,
-                    currentTitle: v1052,
-                    messagesProcessed: v1048,
+              flag = false;
+              let val = !!opts2.options && (!!opts2.options.exportMedia || !!opts2.options.exportAudio);
+              let val2 = opts2.ids && opts2.ids.length ? opts2.ids : (await runFullExport()).map(arg3 => arg3.id);
+              let date = getCutoffDate(opts2.options);
+              let result3 = date.getTime();
+              let n5 = 0;
+              let el2 = val2.length;
+              let list2 = [];
+              for (let i2 = 0; i2 < val2.length && !flag; i2++) {
+                let val3 = val2[i2];
+                let result4 = map5.get(normalizeTitleKey(val3));
+                if (result4 && Date.now() - result4.cachedAt < 900000 && (result4.hasMedia || !val) && result4.cutoff != null && result4.cutoff <= result3) {
+                  n5 += 1;
+                  const obj5 = {
+                    totalChats: el2,
+                    currentIndex: i2,
+                    currentTitle: val3,
+                    messagesProcessed: n5,
                     phase: "loading"
                   };
-                  v974(v1054);
+                  sendProgress(obj5);
                   continue;
                 }
                 try {
-                  await v665(v1052);
-                  const v1055 = {
-                    totalChats: v1049,
-                    currentIndex: v1051
+                  await openChatByTitle(val3);
+                  const obj5 = {
+                    totalChats: el2,
+                    currentIndex: i2
                   };
-                  await v869(v978(v1055), v1043, v1046, v1052);
-                  v1048 += 1;
-                } catch (v1056) {
-                  v1050.push({
-                    id: v1052,
-                    title: v1052,
-                    error: v1056 instanceof Error ? v1056.message : String(v1056)
+                  await collectChatWithinWindow(makeSingleChatProgress(obj5), val, date, val3);
+                  n5 += 1;
+                } catch (e3) {
+                  list2.push({
+                    id: val3,
+                    title: val3,
+                    error: e3 instanceof Error ? e3.message : String(e3)
                   });
                 }
-                const v1057 = {
-                  totalChats: v1049,
-                  currentIndex: v1051,
-                  currentTitle: v1052,
-                  messagesProcessed: v1048,
+                const obj4 = {
+                  totalChats: el2,
+                  currentIndex: i2,
+                  currentTitle: val3,
+                  messagesProcessed: n5,
                   phase: "loading"
                 };
-                v974(v1057);
+                sendProgress(obj4);
               }
-              const v1058 = {
-                totalChats: v1049,
-                currentIndex: v1049,
+              const obj3 = {
+                totalChats: el2,
+                currentIndex: el2,
                 currentTitle: "",
-                messagesProcessed: v1048,
-                phase: v971 ? "cancelled" : "done"
+                messagesProcessed: n5,
+                phase: flag ? "cancelled" : "done"
               };
-              v974(v1058);
-              v983({
+              sendProgress(obj3);
+              arg2({
                 ok: true,
                 type: "EXPORTED",
-                summary: "Preloaded " + v1048 + " of " + v1049 + " chat" + (v1049 === 1 ? "" : "s") + " (" + (v650(v981.options) <= 1 ? "last 24 hours" : "last " + v650(v981.options) + " days") + "). Export will now be instant for these." + (v1050.length ? " Skipped " + v1050.length + "." : ""),
-                skipped: v1050
+                summary: "Preloaded " + n5 + " of " + el2 + " chat" + (el2 === 1 ? "" : "s") + " (" + (getWindowDays(opts2.options) <= 1 ? "last 24 hours" : "last " + getWindowDays(opts2.options) + " days") + "). Export will now be instant for these." + (list2.length ? " Skipped " + list2.length + "." : ""),
+                skipped: list2
               });
               return;
             }
           case "CANCEL":
-            v971 = true;
-            v983({
+            flag = true;
+            arg2({
               ok: true,
               type: "PONG"
             });
             return;
         }
-      } catch (v1059) {
-        v983({
+      } catch (e3) {
+        arg2({
           ok: false,
-          error: v1059 instanceof Error ? v1059.message : String(v1059)
+          error: e3 instanceof Error ? e3.message : String(e3)
         });
       }
     })();
     return true;
   });
   (function () {
-    function v1065(v1066) {
-      const v1067 = {
-        qHrEi: function (v1068, v1069) {
-          return v1068 === v1069;
-        }
-      };
-      const v1070 = v1067;
+    function extractDurationText(row) {
       try {
-        var v1071 = v1066.innerText || v1066.textContent || "";
-        var v1072 = v1071.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
-        if (v1072) {
-          return v1072[1];
+        var text = row.innerText || row.textContent || "";
+        var m = text.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+        if (m) {
+          return m[1];
         }
-      } catch (v1073) {}
+      } catch (e) {}
       return undefined;
     }
-    window.__lovDur__ = v1065;
+    window.__lovDur__ = extractDurationText;
   })();
   var __LOV_WIN__ = null;
   var __LOV_SKEW__ = 120000;
   function __lovWindowFor(__lovOpts) {
-    var n = v650(__lovOpts);
+    var n = getWindowDays(__lovOpts);
     var end = Date.now() + __LOV_SKEW__;
     var start;
     if (n <= 1) {
@@ -2782,7 +2741,7 @@
       days: n
     };
   }
-  v649 = function (__lovOpts) {
+  getCutoffDate = function (__lovOpts) {
     var w = __lovWindowFor(__lovOpts);
     __LOV_WIN__ = w;
     return new Date(w.start);
@@ -3321,11 +3280,11 @@
   }
   function __lovStampMs(msg, order) {
     try {
-      var d = v779(msg, order);
+      var d = resolveMessageDate(msg, order);
       if (d) {
         return d.getTime();
       }
-      var alt = v779(msg, order === "MDY" ? "DMY" : "MDY");
+      var alt = resolveMessageDate(msg, order === "MDY" ? "DMY" : "MDY");
       if (alt) {
         return alt.getTime();
       }
@@ -3367,7 +3326,7 @@
         text: system ? (row.innerText ?? "").trim() : text,
         system: system,
         media: media,
-        mediaUrl: media && media !== "call" ? v749(row) : undefined,
+        mediaUrl: media && media !== "call" ? getMediaUrl(row) : undefined,
         mediaDuration: undefined
       };
       if (media === "voice" || media === "audio") {
@@ -3492,7 +3451,7 @@
   };
   var __LOV_TRUNCATED__ = false;
   loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
-    var scroller = v713();
+    var scroller = findMessageScroller();
     if (!scroller) {
       return scanRenderedRows().map(function (e) {
         return e.message;
@@ -3529,7 +3488,7 @@
         if ((m.media === "voice" || m.media === "audio") && !m.sourceMessageId && e.key && String(e.key).length <= 200 && !String(e.key).includes("|")) {
           m.sourceMessageId = String(e.key);
         }
-        if ((wantMedia || m.media === "voice") && v802(m, startDate)) {
+        if ((wantMedia || m.media === "voice") && keepIfInWindow(m, startDate)) {
           mediaQueue.push({
             m: m,
             k: e.key
@@ -3559,7 +3518,7 @@
         if (n > 0) {
           return n;
         }
-        await v547(40);
+        await sleep(40);
       }
       return harvest(true);
     }
@@ -3591,7 +3550,7 @@
     fire();
     var primed = Date.now() + 2500;
     while (getMessageRows().length === 0 && Date.now() < primed) {
-      await v547(25);
+      await sleep(25);
     }
     harvest(false);
     var BUDGET_MS = 240000;
@@ -3620,7 +3579,7 @@
       }
       scroller.scrollTop = 40;
       fire();
-      await v547(150);
+      await sleep(150);
       scroller.scrollTop = 0;
       fire();
       grew = await waitForGrowth(900 + idle * 700);
@@ -3649,7 +3608,7 @@
           }
           var m = mediaQueue[k].m;
           if (m.mediaUrl) {
-            m.mediaData = await v766(m.mediaUrl).catch(function () {
+            m.mediaData = await fetchAsDataUrl(m.mediaUrl).catch(function () {
               return undefined;
             });
           } else if (m.media === "voice") {
@@ -3690,8 +3649,8 @@
     scroller.scrollTop = scroller.scrollHeight;
     return all;
   };
-  v435.call = "<call>";
-  v477 = function (msg, opts) {
+  obj2.call = "<call>";
+  renderMessageBody = function (msg, opts) {
     var parts = [];
     if (msg.media === "call") {
       var c = msg.call || {};
@@ -3707,7 +3666,7 @@
       var kind = msg.media === "audio" ? "Audio" : "Voice message";
       parts.push("[" + kind + (msg.mediaDuration ? " · " + msg.mediaDuration : " · duration unavailable") + "]");
     } else if (msg.media) {
-      parts.push(v435[msg.media] || v435.unknown);
+      parts.push(obj2[msg.media] || obj2.unknown);
     }
     if (msg.text) {
       parts.push(msg.text);
@@ -3757,22 +3716,22 @@
     }
     return lines.join("\n") + "\n";
   }
-  var __lovChatTxt__ = v492;
-  v492 = function (chat, opts) {
+  var __lovChatTxt__ = renderChatText;
+  renderChatText = function (chat, opts) {
     var base = __lovChatTxt__(chat, opts);
     return base + __lovTotalsBlock(chat.messages || []);
   };
-  var __lovManyTxt__ = v499;
-  v499 = function (chats, opts) {
+  var __lovManyTxt__ = renderChatsText;
+  renderChatsText = function (chats, opts) {
     var out = chats.map(function (c) {
-      var body = v488(c, opts).map(function (m) {
-        return v482(m, opts);
+      var body = orderedMessages(c, opts).map(function (m) {
+        return formatTextLine(m, opts);
       }).filter(function (s) {
         return s.length > 0;
       });
-      return v498 + "\nCHAT: " + c.title + "\n" + v498 + "\n\n" + body.join("\n") + "\n" + __lovTotalsBlock(c.messages || []);
+      return result2 + "\nCHAT: " + c.title + "\n" + result2 + "\n\n" + body.join("\n") + "\n" + __lovTotalsBlock(c.messages || []);
     }).join("\n\n\n");
-    return out + "\n\n" + v498 + "\nEND OF EXPORT\n" + v498 + "\n";
+    return out + "\n\n" + result2 + "\nEND OF EXPORT\n" + result2 + "\n";
   };
   var __lovMakeCtxInner__ = __lovMakeCtx;
   __lovMakeCtx = async function (opts) {
@@ -3783,22 +3742,22 @@
     }
     return ctx;
   };
-  async function v869(v1074, v1075, v1076, v1077) {
-    let v1078 = v1076 || v649();
-    let v1079 = await v846(v1074, v1075, v1078);
-    v1079.messages = filterByCutoff(v1079.messages, v1078);
-    let v1080 = {
-      title: v1079.title,
-      messages: v1079.messages,
+  async function collectChatWithinWindow(arg, arg2, arg3, arg4) {
+    let val = arg3 || getCutoffDate();
+    let val2 = await collectOpenChatMessages(arg, arg2, val);
+    val2.messages = filterByCutoff(val2.messages, val);
+    let obj3 = {
+      title: val2.title,
+      messages: val2.messages,
       cachedAt: Date.now(),
-      hasMedia: !!v1075,
-      cutoff: v1078.getTime()
+      hasMedia: !!arg2,
+      cutoff: val.getTime()
     };
-    v772.set(v637(v1079.title), v1080);
-    if (v1077 && v637(v1077) && v637(v1077) !== v637(v1079.title)) {
-      v772.set(v637(v1077), v1080);
+    map5.set(normalizeTitleKey(val2.title), obj3);
+    if (arg4 && normalizeTitleKey(arg4) && normalizeTitleKey(arg4) !== normalizeTitleKey(val2.title)) {
+      map5.set(normalizeTitleKey(arg4), obj3);
     }
-    return v1079;
+    return val2;
   }
 
   /* ============ WCE-PATCH v1.8.2: filter-bounded, fast multi-chat export ============
@@ -3806,7 +3765,7 @@
    * Four defects fixed, all of them causes of the "export sticks / keeps
    * scrolling up / loads chats outside the filter" report.
    *
-   * D1  The active row parser (the v752 override) had NO node cache, even
+   * D1  The active row parser (the scanRenderedRows override) had NO node cache, even
    *     though an earlier revision of the same function did. The loader polls
    *     it every 40ms; each poll re-ran innerText, the media probe, call
    *     detection and voice-duration extraction over EVERY rendered bubble.
@@ -3904,7 +3863,7 @@
       text: system ? (row.innerText ?? "").trim() : text,
       system: system,
       media: media,
-      mediaUrl: media && media !== "call" ? v749(row) : undefined,
+      mediaUrl: media && media !== "call" ? getMediaUrl(row) : undefined,
       mediaDuration: undefined
     };
     if (media === "voice" || media === "audio") {
@@ -3965,7 +3924,7 @@
       message: msg,
       minutes: mins,
       // Expose HOW direction was decided so the sequential scan can propagate a
-      // reliable group direction onto tail-less voices (see v752).
+      // reliable group direction onto tail-less voices (see scanRenderedRows).
       dirProof: direction.proof || "",
       dirFromMe: direction.fromMe,
       cacheable: !!stamp && direction.fromMe !== null
@@ -4079,7 +4038,7 @@
 
   /* ---- D2 + D3: bounded loader that stops at the filter edge ---- */
   loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
-    var scroller = v713();
+    var scroller = findMessageScroller();
     if (!scroller) {
       return scanRenderedRows().map(function (e) {
         return e.message;
@@ -4125,7 +4084,7 @@
         if ((m.media === "voice" || m.media === "audio") && !m.sourceMessageId && e.key && String(e.key).length <= 200 && !String(e.key).includes("|")) {
           m.sourceMessageId = String(e.key);
         }
-        if (wantMedia && v802(m, startDate)) {
+        if (wantMedia && keepIfInWindow(m, startDate)) {
           mediaQueue.push({
             m: m,
             k: e.key
@@ -4180,7 +4139,7 @@
       var baseH = scroller.scrollHeight;
       var baseN = getMessageRows().length;
       while (Date.now() < deadline) {
-        await v547(30);
+        await sleep(30);
         if (scroller.scrollHeight !== baseH || getMessageRows().length !== baseN) {
           n = harvest(true);
           if (n > 0) {
@@ -4208,7 +4167,7 @@
     fire();
     var primed = Date.now() + 2500;
     while (getMessageRows().length === 0 && Date.now() < primed) {
-      await v547(25);
+      await sleep(25);
     }
     harvest(false);
 
@@ -4245,7 +4204,7 @@
       }
       scroller.scrollTop = 40;
       fire();
-      await v547(120);
+      await sleep(120);
       scroller.scrollTop = 0;
       fire();
       grew = await waitForGrowth(wait);
@@ -4278,7 +4237,7 @@
           }
           var m = mediaQueue[k].m;
           if (m.mediaUrl) {
-            m.mediaData = await v766(m.mediaUrl).catch(function () {
+            m.mediaData = await fetchAsDataUrl(m.mediaUrl).catch(function () {
               return undefined;
             });
           } else if (m.media === "voice") {
@@ -4335,15 +4294,15 @@
   __lovCollect = function (map, ctx) {
     console.log("WCE-COLLECT-ACTIVE-123");
     if (!ctx) {
-      return v624(map);
+      return collectVisibleChats(map);
     }
-    var rows = v559();
+    var rows = getChatListRows();
     var trailing = 0;
     var sawStale = false;
     ctx.scans++;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var id = v565(row);
+      var id = getChatTitleFromRow(row);
       if (!id) {
         continue;
       }
@@ -4418,9 +4377,9 @@
         map.set(id, {
           id: id,
           title: id,
-          preview: v568(row),
-          isGroup: v571(row),
-          labels: v582(row)
+          preview: getChatPreview(row),
+          isGroup: isGroupRow(row),
+          labels: getChatLabels(row)
         });
         ctx.kept++;
       }
@@ -4433,9 +4392,9 @@
   /* ============ WCE-PATCH v1.8.3: speed / filter-edge / stall-cap ============
    *
    * Scope is deliberately narrow -- three reported defects, nothing else.
-   * This layer re-overrides v818 (the per-chat message loader) only.
+   * This layer re-overrides loadBoundedHistory (the per-chat message loader) only.
    * Row parsing, chat-list windowing, formatting and the final range filter
-   * (v784) are left exactly as v1.8.2 left them.
+   * (filterByCutoff) are left exactly as v1.8.2 left them.
    *
    * S1  SPEED. v1.8.2 waited a flat `700 + idle*600` ms on every barren round,
    *     twice per round, up to MAX_IDLE (4 filtered / 8 unfiltered). A chat
@@ -4464,7 +4423,7 @@
    */
 
   loadBoundedHistory = async function (onProgress, shouldCancel, wantMedia, startDate) {
-    var scroller = v713();
+    var scroller = findMessageScroller();
     if (!scroller) {
       return scanRenderedRows().map(function (e) {
         return e.message;
@@ -4520,7 +4479,7 @@
         if ((m.media === "voice" || m.media === "audio") && !m.sourceMessageId && e.key && String(e.key).length <= 200 && !String(e.key).includes("|")) {
           m.sourceMessageId = String(e.key);
         }
-        if (wantMedia && v802(m, startDate)) {
+        if (wantMedia && keepIfInWindow(m, startDate)) {
           mediaQueue.push({
             m: m,
             k: e.key
@@ -4609,7 +4568,7 @@
         scroller.scrollTop = step;
       } catch (e) {}
       fire();
-      await v547(70);
+      await sleep(70);
       toTop();
     } // A spinner means the pane IS fetching -- a barren round is then latency,
     // not end-of-history, and must not be counted against the stall cap.
@@ -4654,7 +4613,7 @@
         if (shouldCancel()) {
           return 0;
         }
-        await v547(40);
+        await sleep(40);
         var curN = getMessageRows().length;
         if (scroller.scrollHeight !== baseH || curN !== baseN) {
           n = harvest(true);
@@ -4675,7 +4634,7 @@
     fire();
     var primed = Date.now() + 2500;
     while (getMessageRows().length === 0 && Date.now() < primed) {
-      await v547(25);
+      await sleep(25);
     }
     harvest(false);
 
@@ -4797,7 +4756,7 @@
           } // stop cleanly, keep the text
           var m = mediaQueue[k].m;
           if (m.mediaUrl) {
-            m.mediaData = await withTimeout(v766(m.mediaUrl), 12000);
+            m.mediaData = await withTimeout(fetchAsDataUrl(m.mediaUrl), 12000);
           } else if (m.media === "voice") {
             m.mediaData = await withTimeout(window.__lovDlAudio__ ? window.__lovDlAudio__(mediaQueue[k].k) : Promise.resolve(), 12000);
           }
