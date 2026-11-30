@@ -21,6 +21,10 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default='employee')
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Work shift for scheduled daily audits: 'morning' | 'evening' | None.
+    # None means no shift assigned yet -> the employee gets NO automatic report
+    # until an admin assigns one.
+    shift: Mapped[str | None] = mapped_column(String(10), nullable=True)
     token_version: Mapped[int] = mapped_column(Integer, default=1)
     # Employee-requested password change, held until an admin approves it. On approve
     # the pending hash becomes password_hash; on reject it is cleared.

@@ -35,11 +35,22 @@ async function loadEmployees(){const r=await api('/admin/employees');employees=r
  // Dashboard dropdowns list only APPROVED counsellors; the Team tab still uses the
  // full `employees` list so pending/disabled accounts can be managed.
  const approved=employees.filter(u=>u.approved);
- for(const id of ['employee','report-employee','chats-employee']){
- const el=$(id);const old=el.value;el.replaceChildren();if(id==='employee'||id==='chats-employee'){const op=e('option','All employees');op.value='';el.append(op);}
+ for(const id of ['employee','chats-employee']){
+ const el=$(id);const old=el.value;el.replaceChildren();{const op=e('option','All employees');op.value='';el.append(op);}
  for(const u of approved){const op=e('option',`${u.name} (${formatId(u)})`);op.value=u.id;el.append(op);}
  if([...el.options].some(o=>o.value===old))el.value=old;
-}}
+ }
+ populateReportEmployee();
+}
+// The audit "Generate QA report" employee list, filtered by the Shift dropdown.
+function populateReportEmployee(){
+ const el=$('report-employee');if(!el)return;const old=el.value;
+ const shift=String(($('report-shift')||{}).value||'');
+ const list=employees.filter(u=>u.approved&&(!shift||u.shift===shift));
+ el.replaceChildren();
+ for(const u of list){const op=e('option',`${u.name} (${formatId(u)})`+(u.shift?` · ${u.shift}`:''));op.value=u.id;el.append(op);}
+ if([...el.options].some(o=>o.value===old))el.value=old;
+}
 const today=()=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const v=Object.fromEntries(parts.map(p=>[p.type,p.value]));return `${v.year}-${v.month}-${v.day}`;};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function rangeDates(){const kind=$('range').value;if(kind==='all')return null;const t=today();const [y,m,d]=t.split('-').map(Number);const current=new Date(y,m-1,d);
@@ -838,12 +849,18 @@ function renderTeamList(){
  if(!list.length){c.append(e('p',employees.length?'No employees match this search.':'No employees yet.','muted'));return;}
  for(const user of list){
  const r=e('div','','list-row');
- const left=e('div');left.append(e('strong',`${user.name} (${formatId(user)})`),e('p',`${user.email} · ${user.approved?'Approved':'Pending approval'} · ${user.active?'Active':'Disabled'}`));
+ const left=e('div');left.append(e('strong',`${user.name} (${formatId(user)})`),e('p',`${user.email} · ${user.approved?'Approved':'Pending approval'} · ${user.active?'Active':'Disabled'} · Shift: ${user.shift?user.shift:'none'}`));
  const rights=e('div','','list-actions');
  const approveBtn=e('button',user.approved?'Revoke approval':'Approve','secondary');
  approveBtn.onclick=()=>api(`/admin/employees/${user.id}`,'PATCH',{approved:!user.approved}).then(refreshTeam).catch(err=>toast(err.message,true));
  const activeBtn=e('button',user.active?'Disable':'Enable','secondary');
  activeBtn.onclick=()=>api(`/admin/employees/${user.id}`,'PATCH',{active:!user.active}).then(refreshTeam).catch(err=>toast(err.message,true));
+ // Shift drives the daily scheduled audit (morning 6:30 PM / evening 2:30 AM). No
+ // shift = no automatic report. Default for a new employee is no shift.
+ const shiftSel=e('select','','team-shift');shiftSel.title='Audit shift';
+ for(const[val,label]of[['','No shift'],['morning','Morning'],['evening','Evening']]){const op=e('option',label);op.value=val;shiftSel.append(op);}
+ shiftSel.value=user.shift||'';
+ shiftSel.onchange=()=>api(`/admin/employees/${user.id}/shift`,'POST',{shift:shiftSel.value||null}).then(()=>{toast((shiftSel.value?('Shift set to '+shiftSel.value):'Shift cleared')+' for '+user.name);refreshTeam();}).catch(err=>{toast(err.message,true);shiftSel.value=user.shift||'';});
  // Password field with an eye toggle to reveal/hide what is typed.
  const pwWrap=e('div','','team-pw-wrap');
  const pw=e('input','','team-pw-input');pw.type='password';pw.placeholder='New password (8+)';pw.autocomplete='new-password';
@@ -852,7 +869,7 @@ function renderTeamList(){
  pwWrap.append(pw,eye);
  const setBtn=e('button','Set password','secondary');
  setBtn.onclick=async()=>{const v=pw.value;if(v.length<8){toast('Password must be at least 8 characters',true);return;}try{await api(`/admin/employees/${user.id}/password`,'POST',{password:v});pw.value='';pw.type='password';eye.textContent='Show';toast('Password updated for '+user.name);}catch(err){toast(err.message,true);}};
- rights.append(approveBtn,activeBtn,pwWrap,setBtn);
+ rights.append(approveBtn,activeBtn,shiftSel,pwWrap,setBtn);
  // Employee-requested password change awaiting approval: show it and let the admin
  // approve (new password takes effect) or reject (discard the request).
  if(user.pending_password_change){
@@ -885,6 +902,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 $('range').onchange=updateRangeVisibility;
 $('employee-search').oninput=()=>{renderCounselorCards();if(activeTab==='reports')renderReportList();};
 $('team-search').oninput=renderTeamList;
+if($('report-shift'))$('report-shift').onchange=populateReportEmployee;
 $('employee').onchange=async()=>{renderCounselorCards();await Promise.all([refreshAnalytics(),refreshOverviewResponse()]);};
 $('bucket').onchange=refreshAnalytics;
 $('call-event-metric').onclick=()=>{

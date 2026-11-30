@@ -40,6 +40,9 @@ def create_tables():
         # Employee-requested password change pending admin approval (additive, nullable).
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_password_hash VARCHAR(230)"))
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_password_requested_at TIMESTAMPTZ"))
+        # Work shift (morning/evening) driving shift-based scheduled audits (additive,
+        # nullable; existing employees stay unassigned until an admin sets a shift).
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS shift VARCHAR(10)"))
 
 def get_db():
     with SessionLocal() as db:

@@ -18,6 +18,10 @@ class Approval(BaseModel):
     approved: bool | None = None
     active: bool | None = None
 
+class ShiftSet(BaseModel):
+    # 'morning' | 'evening' to assign, or null to clear (no automatic report).
+    shift: str | None = None
+
 class AdminPasswordSet(BaseModel):
     password: str = Field(min_length=8,max_length=128)
 

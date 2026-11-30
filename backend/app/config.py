@@ -37,13 +37,30 @@ AUDIT_AI_BATCH_DELAY_SECONDS = float(os.getenv('AUDIT_AI_BATCH_DELAY_SECONDS', '
 # CGPA-anchored). Chats the AI could not evaluate keep the deterministic result.
 AUDIT_AI_CLASSIFY = os.getenv('AUDIT_AI_CLASSIFY', 'true').lower() == 'true'
 
-# Automatic daily audit scheduling (worker). Each eligible employee (>=1 non-group
-# chat) gets one audit per day starting at AUDIT_SCHEDULE_HOUR local time, A-Z by
-# name, staggered AUDIT_SCHEDULE_GAP_MINUTES apart. Manual generation is unaffected.
+# Automatic daily audit scheduling (worker), now SHIFT-BASED. Each eligible employee
+# WITH a shift assigned (>=1 non-group chat with messages) gets one audit per day,
+# A->Z by name, staggered AUDIT_SCHEDULE_GAP_MINUTES apart. Employees with no shift
+# get no automatic audit. Manual generation is unaffected.
+#
+# Per shift: the batch starts generating at its GEN time, but the report WINDOW is
+# fixed to AUDIT_SCHEDULE_WINDOW_HOURS ending at the shift's WINDOW time -- so every
+# employee in a shift gets the same window even if the queue reaches them later.
+# All times are local to AUDIT_SCHEDULE_TZ.
 AUDIT_SCHEDULE_ENABLED = os.getenv('AUDIT_SCHEDULE_ENABLED', 'true').lower() == 'true'
-AUDIT_SCHEDULE_HOUR = int(os.getenv('AUDIT_SCHEDULE_HOUR', '18'))          # 18:00 = 6 PM
+AUDIT_SCHEDULE_HOUR = int(os.getenv('AUDIT_SCHEDULE_HOUR', '18'))          # legacy (unused)
 AUDIT_SCHEDULE_GAP_MINUTES = int(os.getenv('AUDIT_SCHEDULE_GAP_MINUTES', '20'))
 AUDIT_SCHEDULE_TZ = os.getenv('AUDIT_SCHEDULE_TZ', 'Asia/Karachi')
+AUDIT_SCHEDULE_WINDOW_HOURS = int(os.getenv('AUDIT_SCHEDULE_WINDOW_HOURS', '25'))
+# Morning shift: generate 6:30 PM, report window ends 6:00 PM (back 25h).
+AUDIT_MORNING_GEN_HOUR = int(os.getenv('AUDIT_MORNING_GEN_HOUR', '18'))
+AUDIT_MORNING_GEN_MIN = int(os.getenv('AUDIT_MORNING_GEN_MIN', '30'))
+AUDIT_MORNING_WINDOW_HOUR = int(os.getenv('AUDIT_MORNING_WINDOW_HOUR', '18'))
+AUDIT_MORNING_WINDOW_MIN = int(os.getenv('AUDIT_MORNING_WINDOW_MIN', '0'))
+# Evening shift: generate 2:30 AM, report window ends 2:00 AM (back 25h).
+AUDIT_EVENING_GEN_HOUR = int(os.getenv('AUDIT_EVENING_GEN_HOUR', '2'))
+AUDIT_EVENING_GEN_MIN = int(os.getenv('AUDIT_EVENING_GEN_MIN', '30'))
+AUDIT_EVENING_WINDOW_HOUR = int(os.getenv('AUDIT_EVENING_WINDOW_HOUR', '2'))
+AUDIT_EVENING_WINDOW_MIN = int(os.getenv('AUDIT_EVENING_WINDOW_MIN', '0'))
 
 
 

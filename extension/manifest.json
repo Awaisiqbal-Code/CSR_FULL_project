@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Scholarshiphive CSR \u2014 Employee Sync",
+  "name": "Scholarshiphive CSR — Employee Sync",
   "version": "3.0.26",
   "description": "Employee-only WhatsApp Web sync with central company database; admin management is in a separate web portal.",
   "icons": {

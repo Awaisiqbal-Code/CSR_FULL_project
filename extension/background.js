@@ -8,7 +8,7 @@ const BASE_KEY='csr.apiBase';
 // Hardcoded backend URL so counselors never enter or see it. BEFORE distributing the
 // extension, replace the subdomain below with your real Railway API service URL.
 // Must be a https://<name>.up.railway.app host (or  for local dev).
-const DEFAULT_API_BASE='https://csrfullproject-production.up.railway.app';
+const DEFAULT_API_BASE='localhost//8000';
 const LAST_KEY='csr.lastSync';
 // Automatic sync runs TWICE A DAY, at these LOCAL hours (2 PM and 10 PM). Manual sync
 // (the Sync button) is unaffected and can run any time. These alarms fire in the

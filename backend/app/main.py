@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from . import models
 from .db import get_db, create_tables
 from .security import hash_password, check_password, token_for, current_user, admin_only, assert_scope
-from .schemas import SignUp, Login, Approval, SyncIn, AuditRequest, ContactCorrection, VoiceUpload, VoiceFailure, AdminPasswordSet, PasswordChangeRequest, DrillPdf
+from .schemas import SignUp, Login, Approval, ShiftSet, SyncIn, AuditRequest, ContactCorrection, VoiceUpload, VoiceFailure, AdminPasswordSet, PasswordChangeRequest, DrillPdf
 from . import reporting
 from .analysis import classify, build_summary, group_conversation_condition
 from .config import production_check
@@ -42,7 +42,7 @@ if _WEB.exists():
 def person(u):
     return {'id':u.id,'name':u.full_name,'email':u.email,'employee_code':u.employee_code,'phone':u.phone,
             'whatsapp_number':u.whatsapp_number,'department':u.department,'designation':u.designation,
-            'role':u.role,'approved':u.approved,'active':u.active,'created_at':u.created_at.isoformat(),
+            'role':u.role,'approved':u.approved,'active':u.active,'shift':u.shift,'created_at':u.created_at.isoformat(),
             'pending_password_change':bool(u.pending_password_hash),
             'pending_password_requested_at':u.pending_password_requested_at.isoformat() if u.pending_password_requested_at else None}
 
@@ -183,6 +183,20 @@ def change_employee(employee_id:int,change:Approval,user:models.User=Depends(adm
     if change.active is not None:target.active=change.active
     target.token_version+=1
     log_event(db,user.id,'employee_status_changed',target.id);db.commit()
+    return {'ok':True,'employee':person(target)}
+
+@app.post('/admin/employees/{employee_id}/shift')
+def set_employee_shift(employee_id:int,data:ShiftSet,user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
+    # Assign a work shift ('morning'/'evening') that drives the daily scheduled audit,
+    # or clear it (null) so the employee gets no automatic report. Employees only.
+    shift=(data.shift or '').strip().lower() or None
+    if shift not in (None,'morning','evening'):
+        raise HTTPException(422,"shift must be 'morning', 'evening', or null")
+    target=db.get(models.User,employee_id)
+    if not target:raise HTTPException(404,'Employee not found')
+    if target.role!='employee':raise HTTPException(403,'Only employee shifts can be set here')
+    target.shift=shift
+    log_event(db,user.id,'employee_shift_changed',target.id);db.commit()
     return {'ok':True,'employee':person(target)}
 
 @app.post('/admin/employees/{employee_id}/password')
