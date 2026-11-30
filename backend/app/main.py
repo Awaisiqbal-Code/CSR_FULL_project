@@ -498,6 +498,10 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                     if saved:
                         if saved.from_me!=bool(m.fromMe): saved.from_me=bool(m.fromMe)
                         if m.sender and saved.sender!=m.sender: saved.sender=m.sender
+                        # Same WhatsApp id = same message: correct a previously
+                        # mis-extracted text in place (e.g. a reply that had stored
+                        # the quoted preview instead of the actual message).
+                        if m.text and saved.text!=m.text: saved.text=m.text
                     continue
                 existing_source_ids.add(source)
             # Voice without full directional ID: dedup only by exact source ID;
