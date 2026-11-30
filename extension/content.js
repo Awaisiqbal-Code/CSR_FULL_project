@@ -2005,43 +2005,30 @@
     }
   }
   function extractSelectableText(row) {
-    // The ACTUAL message text lives inside the .copyable-text that carries
-    // data-pre-plain-text (the real "[time, date] Sender:" stamp). A quoted-reply
-    // preview renders its own span.selectable-text WITHOUT data-pre-plain-text and
-    // is often longer than the reply itself, so the old "pick the longest span"
-    // grabbed the QUOTE instead of the message. Prefer the primary (stamped) text
-    // first; only when none exists fall back to the original broad match, so plain
-    // messages are unchanged and nothing regresses.
-    var primary = Array.from(row.querySelectorAll(".copyable-text[data-pre-plain-text] span.selectable-text"));
-    var list = primary.length > 0 ? primary : Array.from(row.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
-    // Diagnostics only (off by default): dump the full reply layout so we can see
-    // exactly where the quoted preview text lives vs the actual message text.
-    if (__csrDbg()) {
-      try {
-        var allSel = Array.from(row.querySelectorAll("span.selectable-text"));
-        if (allSel.length > 1) {
-          __csrDbgLog('reply-dump', {
-            sel: allSel.map(function (n) {
-              var q = n.closest('[data-testid*="quoted"], [aria-label*="quot" i], [class*="quoted"]');
-              return {
-                t: (n.innerText || n.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24),
-                dppt: !!n.closest(".copyable-text[data-pre-plain-text]"),
-                quoted: !!q,
-                qcls: q ? String(q.className || "").slice(0, 30) : ""
-              };
-            }),
-            qTestid: row.querySelectorAll('[data-testid*="quoted"]').length,
-            qAria: row.querySelectorAll('[aria-label*="quot" i]').length,
-            qClass: row.querySelectorAll('[class*="quoted"]').length
-          });
-        }
-      } catch (e) {}
+    // A reply bubble holds TWO selectable texts: the quoted preview and the actual
+    // message. Verified in the live DOM, the quote always sits inside a
+    // "quoted-mention" container (also matched by [data-testid*=quoted] /
+    // [aria-label*=quot]), while the real message does not -- and both carry
+    // data-pre-plain-text, so direction/stamp cannot tell them apart. So drop any
+    // text inside a quoted container, then pick the longest of what remains. If a
+    // bubble somehow has only quoted text, fall back to all of it so no message is
+    // lost. Plain (non-reply) messages have no quoted text and are unchanged.
+    var all = Array.from(row.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
+    if (all.length === 0) {
+      return "";
     }
-    if (list.length > 0) {
-      var texts = list.map(n => (n.innerText ?? n.textContent ?? "").trim()).filter(t => t.length > 0);
-      if (texts.length > 0) {
-        return texts.sort((a, b) => b.length - a.length)[0];
+    var QUOTE_SEL = '[class*="quoted"], [data-testid*="quoted"], [aria-label*="quot" i]';
+    var own = all.filter(function (n) {
+      try {
+        return !n.closest(QUOTE_SEL);
+      } catch (e) {
+        return true;
       }
+    });
+    var pick = own.length > 0 ? own : all;
+    var texts = pick.map(n => (n.innerText ?? n.textContent ?? "").trim()).filter(t => t.length > 0);
+    if (texts.length > 0) {
+      return texts.sort((a, b) => b.length - a.length)[0];
     }
     return "";
   }
