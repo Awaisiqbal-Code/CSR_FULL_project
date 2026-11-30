@@ -2014,12 +2014,32 @@
     // messages are unchanged and nothing regresses.
     var primary = Array.from(row.querySelectorAll(".copyable-text[data-pre-plain-text] span.selectable-text"));
     var list = primary.length > 0 ? primary : Array.from(row.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
+    // Diagnostics only (off by default): dump the full reply layout so we can see
+    // exactly where the quoted preview text lives vs the actual message text.
+    if (__csrDbg()) {
+      try {
+        var allSel = Array.from(row.querySelectorAll("span.selectable-text"));
+        if (allSel.length > 1) {
+          __csrDbgLog('reply-dump', {
+            sel: allSel.map(function (n) {
+              var q = n.closest('[data-testid*="quoted"], [aria-label*="quot" i], [class*="quoted"]');
+              return {
+                t: (n.innerText || n.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24),
+                dppt: !!n.closest(".copyable-text[data-pre-plain-text]"),
+                quoted: !!q,
+                qcls: q ? String(q.className || "").slice(0, 30) : ""
+              };
+            }),
+            qTestid: row.querySelectorAll('[data-testid*="quoted"]').length,
+            qAria: row.querySelectorAll('[aria-label*="quot" i]').length,
+            qClass: row.querySelectorAll('[class*="quoted"]').length
+          });
+        }
+      } catch (e) {}
+    }
     if (list.length > 0) {
       var texts = list.map(n => (n.innerText ?? n.textContent ?? "").trim()).filter(t => t.length > 0);
       if (texts.length > 0) {
-        if (__csrDbg() && list.length > 1) {
-          __csrDbgLog('reply-text', { usedPrimary: primary.length > 0, count: list.length, chosen: texts.sort((a, b) => b.length - a.length)[0].slice(0, 40) });
-        }
         return texts.sort((a, b) => b.length - a.length)[0];
       }
     }
