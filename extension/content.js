@@ -2004,12 +2004,23 @@
       return "contact";
     }
   }
-  function extractSelectableText(nodes2) {
-    let list2 = Array.from(nodes2.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
-    if (list2.length > 0) {
-      let filtered2 = list2.map(arg => (arg.innerText ?? arg.textContent ?? "").trim()).filter(arg => arg.length > 0);
-      if (filtered2.length > 0) {
-        return filtered2.sort((arg, arg2) => arg2.length - arg.length)[0];
+  function extractSelectableText(row) {
+    // The ACTUAL message text lives inside the .copyable-text that carries
+    // data-pre-plain-text (the real "[time, date] Sender:" stamp). A quoted-reply
+    // preview renders its own span.selectable-text WITHOUT data-pre-plain-text and
+    // is often longer than the reply itself, so the old "pick the longest span"
+    // grabbed the QUOTE instead of the message. Prefer the primary (stamped) text
+    // first; only when none exists fall back to the original broad match, so plain
+    // messages are unchanged and nothing regresses.
+    var primary = Array.from(row.querySelectorAll(".copyable-text[data-pre-plain-text] span.selectable-text"));
+    var list = primary.length > 0 ? primary : Array.from(row.querySelectorAll(".copyable-text span.selectable-text, span.selectable-text, .selectable-text.copyable-text"));
+    if (list.length > 0) {
+      var texts = list.map(n => (n.innerText ?? n.textContent ?? "").trim()).filter(t => t.length > 0);
+      if (texts.length > 0) {
+        if (__csrDbg() && list.length > 1) {
+          __csrDbgLog('reply-text', { usedPrimary: primary.length > 0, count: list.length, chosen: texts.sort((a, b) => b.length - a.length)[0].slice(0, 40) });
+        }
+        return texts.sort((a, b) => b.length - a.length)[0];
       }
     }
     return "";
