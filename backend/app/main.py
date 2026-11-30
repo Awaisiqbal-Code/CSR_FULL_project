@@ -445,6 +445,16 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
             if source and re.match(r'^(?:true|false)_[^\s|]{6,}$',source,re.I):
                 m.fromMe=source.lower().startswith('true_')
                 if source in existing_source_ids:
+                    # Same WhatsApp id = same message: correct a previously
+                    # mis-extracted TEXT in place (e.g. a reply that had stored the
+                    # quoted preview). Text messages only; media rows are handled
+                    # by the promotion branches below.
+                    if m.text:
+                        saved_txt=db.scalar(select(models.Message).where(
+                            models.Message.conversation_id==c.id,
+                            models.Message.source_message_id==source))
+                        if saved_txt and saved_txt.text!=m.text and (saved_txt.media or '').lower() not in ('voice','audio','call'):
+                            saved_txt.text=m.text
                     # An older WhatsApp DOM can expose an audio avatar before
                     # the actual player. If that same trusted message ID was
                     # saved as an *empty image placeholder*, upgrade it safely
