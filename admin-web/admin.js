@@ -34,23 +34,25 @@ async function init(){if(!token)return;try{const me=await api('/auth/me');if(me.
 async function loadEmployees(){const r=await api('/admin/employees');employees=r.employees.filter(x=>x.role==='employee');
  // Dashboard dropdowns list only APPROVED counsellors; the Team tab still uses the
  // full `employees` list so pending/disabled accounts can be managed.
- const approved=employees.filter(u=>u.approved);
- for(const id of ['employee','chats-employee']){
- const el=$(id);const old=el.value;el.replaceChildren();{const op=e('option','All employees');op.value='';el.append(op);}
- for(const u of approved){const op=e('option',`${u.name} (${formatId(u)})`);op.value=u.id;el.append(op);}
- if([...el.options].some(o=>o.value===old))el.value=old;
- }
- populateReportEmployee();
+ // Every employee filter (Overview counselor, Conversations, Audit report) is
+ // shift-aware: repopulated from the global `employees` list respecting its own
+ // Shift dropdown.
+ syncEmployeeFilters();
 }
-// The audit "Generate QA report" employee list, filtered by the Shift dropdown.
-function populateReportEmployee(){
- const el=$('report-employee');if(!el)return;const old=el.value;
- const shift=String(($('report-shift')||{}).value||'');
- const list=employees.filter(u=>u.approved&&(!shift||u.shift===shift));
- el.replaceChildren();
+// The audit "Generate QA report" employee list, filtered by its Shift dropdown.
+function populateReportEmployee(){fillEmployeeSelect('report-employee',String(($('report-shift')||{}).value||''),false);}
+// Fill one employee <select> from APPROVED employees, filtered by a shift value.
+// A matching · morning/evening suffix is appended so the admin can see each shift.
+function fillEmployeeSelect(selId,shiftVal,includeAll){
+ const el=$(selId);if(!el)return;const old=el.value;el.replaceChildren();
+ if(includeAll){const op=e('option','All employees');op.value='';el.append(op);}
+ const list=employees.filter(u=>u.approved&&(!shiftVal||u.shift===shiftVal));
  for(const u of list){const op=e('option',`${u.name} (${formatId(u)})`+(u.shift?` · ${u.shift}`:''));op.value=u.id;el.append(op);}
  if([...el.options].some(o=>o.value===old))el.value=old;
 }
+function populateOverviewEmployee(){fillEmployeeSelect('employee',String(($('overview-shift')||{}).value||''),true);}
+function populateChatsEmployee(){fillEmployeeSelect('chats-employee',String(($('chats-shift')||{}).value||''),true);}
+function syncEmployeeFilters(){populateOverviewEmployee();populateChatsEmployee();populateReportEmployee();}
 const today=()=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const v=Object.fromEntries(parts.map(p=>[p.type,p.value]));return `${v.year}-${v.month}-${v.day}`;};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function rangeDates(){const kind=$('range').value;if(kind==='all')return null;const t=today();const [y,m,d]=t.split('-').map(Number);const current=new Date(y,m-1,d);
@@ -903,6 +905,8 @@ $('range').onchange=updateRangeVisibility;
 $('employee-search').oninput=()=>{renderCounselorCards();if(activeTab==='reports')renderReportList();};
 $('team-search').oninput=renderTeamList;
 if($('report-shift'))$('report-shift').onchange=populateReportEmployee;
+if($('overview-shift'))$('overview-shift').onchange=populateOverviewEmployee;
+if($('chats-shift'))$('chats-shift').onchange=populateChatsEmployee;
 $('employee').onchange=async()=>{renderCounselorCards();await Promise.all([refreshAnalytics(),refreshOverviewResponse()]);};
 $('bucket').onchange=refreshAnalytics;
 $('call-event-metric').onclick=()=>{

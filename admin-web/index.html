@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Scholarshiphive CSR — Admin</title><link rel="stylesheet" href="/admin-assets/styles.css?v=4.22"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Scholarshiphive CSR — Admin</title><link rel="stylesheet" href="/admin-assets/styles.css?v=4.23"></head>
 <body class="login-view">
 <header class="bar"><div class="brand"><span class="mark">☏</span><div><strong>scholarshiphive.</strong><small>CSR INTELLIGENCE</small></div></div><nav id="top-tabs" class="tabs hidden" aria-label="Admin sections"><button data-tab="overview" class="selected">◫ &nbsp; Overview</button><button data-tab="chats">♧ &nbsp; Conversations</button><button data-tab="reports">▤ &nbsp; Audit reports</button><button data-tab="team">♧ &nbsp; Team management</button></nav><div id="nav-actions" class="hidden"><span class="admin-label">Admin · <span id="admin-name"></span></span><span class="admin-avatar">LA</span><button id="logout" class="subtle">Sign out</button></div></header>
 <main>
@@ -39,6 +39,7 @@
    <div id="main-heading" class="heading"><div><h1>CSR Admin Overview</h1><p class="muted">Connected to the same backend as the employee extension.</p></div></div>
    <section id="global-filters" class="panel filters overview-filters" aria-label="Dashboard filters">
      <div class="filter-search-field"><label for="employee-search">Search counselor</label><input id="employee-search" type="search" placeholder="Search by employee name or ID…" autocomplete="off"></div>
+     <div><label for="overview-shift">Shift</label><select id="overview-shift"><option value="">All shifts</option><option value="morning">Morning</option><option value="evening">Evening</option></select></div>
      <div><label for="employee">Counselor</label><select id="employee"><option value="">All counselors</option></select></div>
      <div><label for="range">Calendar · Date range</label><select id="range"><option value="all" selected>All Time</option><option value="today">Today</option><option value="7days">Last 7 days</option><option value="month">Current month</option><option value="lastmonth">Previous month</option><option value="custommonths">Custom months</option><option value="customdates">Custom dates</option></select></div>
      <div id="month-controls" class="range-additional hidden"><label>From month<input type="month" id="from-month"></label><label>To month<input type="month" id="to-month"></label></div>
@@ -68,7 +69,7 @@
      <div class="chat-heading"><div><div class="eyebrow">SCHOLARSHIPHIVE / CSR OPERATIONS</div><h1>Saved conversations</h1><p class="muted">Select an employee to browse chats, or explore analytics across the team. Press Esc to close a conversation.</p></div>
      <div class="chat-heading-actions"><button id="refresh-chats" class="secondary">↻ Refresh preview</button><button id="chats-create-audit" class="primary">＋ Create audit</button></div></div>
      <div class="workspace-toolbar"><div><strong>Conversation workspace</strong><small id="chat-list-summary" class="muted">Loading synchronized conversations…</small></div>
-       <div class="workspace-filters"><select id="chats-employee" aria-label="Employee"><option value="">All employees</option></select>
+       <div class="workspace-filters"><select id="chats-shift" aria-label="Shift"><option value="">All shifts</option><option value="morning">Morning</option><option value="evening">Evening</option></select><select id="chats-employee" aria-label="Employee"><option value="">All employees</option></select>
        <select id="chats-activity" aria-label="Chat activity"><option value="">All activity</option><option value="calls">With calls</option><option value="voice">With voice notes</option><option value="replied">Counselor replied</option><option value="no_reply">No reply observed</option></select>
        <select id="chats-range" aria-label="Chat date range"><option value="all">All Time</option><option value="month">Current month</option><option value="7days">Last 7 days</option><option value="custom">Custom dates</option></select>
        <div id="chats-custom-dates" class="hidden"><input id="chats-from" type="date" aria-label="Chat start date"><input id="chats-to" type="date" aria-label="Chat end date"></div>
@@ -93,4 +94,4 @@
    <section id="team" class="tab-section hidden"><div class="panel"><h2>Employee Accounts</h2><div class="filter-search-field team-search-field"><label for="team-search">Search employee</label><input id="team-search" type="search" placeholder="Search by name, ID or email…" autocomplete="off"></div><div id="team-list"></div></div></section>
  </section>
  <div class="toast hidden" role="status" aria-live="polite" id="toast"></div>
-</main><script defer src="/admin-assets/admin.js?v=4.22"></script></body></html>
+</main><script defer src="/admin-assets/admin.js?v=4.23"></script></body></html>
