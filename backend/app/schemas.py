@@ -49,7 +49,7 @@ class ChatIn(BaseModel):
     # @lid identity is seen for the first time, instead of creating a duplicate.
     legacy_id: str = Field(default='',max_length=200)
     contact_number: str = Field(default='',max_length=60)
-    messages: list[MessageIn] = Field(default_factory=list,max_length=3000)
+    messages: list[MessageIn] = Field(default_factory=list,max_length=20000)
     needs_review: bool = False
     review_reason: str = Field(default='',max_length=300)
 

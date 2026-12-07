@@ -4670,6 +4670,44 @@
     var idle = 0;
     var grace = 0;
     var lastHeight = -1;
+    // CSR v5.0 (2026): WhatsApp Web now virtualizes the message list -- every
+    // off-screen row collapses to an empty <div data-virtualized="true"> with
+    // NO text and NO data-pre-plain-text. A straight jump to the top therefore
+    // only ever renders the top viewport and leaves every message in between as
+    // an empty shell, which scanRenderedRows correctly skips -- so chats synced
+    // "0 messages" while still showing conversations. Fix: walk UP one viewport
+    // at a time so every row passes through a rendered state and gets harvested
+    // (keyed by its stable data-id). Reaching the top falls through to the
+    // original server-history loading below, which then gets swept in turn.
+    var STEP = function () {
+      return Math.max(240, Math.round(scroller.clientHeight * 0.8));
+    };
+    async function settleHarvest(maxMs) {
+      var start = Date.now();
+      var total = 0;
+      var zeros = 0;
+      while (Date.now() - start < maxMs) {
+        var n = harvest(true);
+        if (n > 0) {
+          total += n;
+          zeros = 0;
+          if (passedCutoff()) {
+            break;
+          }
+        } else {
+          zeros++;
+          // Region drained (rows rendered and all captured) -> move on.
+          if (total > 0 && zeros >= 2) {
+            break;
+          }
+        }
+        if (shouldCancel()) {
+          break;
+        }
+        await sleep(50);
+      }
+      return total;
+    }
     for (var round = 0; round < 3000; round++) {
       if (shouldCancel()) {
         break;
@@ -4680,6 +4718,23 @@
       if (Date.now() > deadline) {
         __LOV_TRUNCATED__ = !passedCutoff();
         break;
+      }
+      // Sweep upward through the already-loaded region before asking the server
+      // for older history. Consecutive viewports overlap ~20%, so no row can
+      // fall between two steps unrendered.
+      if (scroller.scrollTop > 8) {
+        var target = Math.max(0, scroller.scrollTop - STEP());
+        try {
+          scroller.scrollTop = target;
+        } catch (e) {}
+        fire();
+        var gotMid = await settleHarvest(waitMs(3, 360));
+        if (gotMid > 0) {
+          idle = 0;
+          grace = 0;
+        }
+        lastHeight = scroller.scrollHeight;
+        continue;
       }
       toTop();
       var grew = await waitForGrowth(waitMs(4, 420));
