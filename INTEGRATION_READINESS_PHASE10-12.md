@@ -99,4 +99,24 @@ Net diff **+249 / −64**. Method: applied the patch to a scratch copy and diffe
 3. `TRUSTED_PROXY_HOPS` verified against the real Railway proxy chain (keep 0 until confirmed).
 4. Explicit **management authorization** to migrate/deploy. (Optional: fix the stale `test_api.py:103` assertion, pre-existing.)
 
-**Status: patch applies cleanly to current production, is internally consistent, passes the full regression suite with no new failures, and its DB migration + backfill are additive, idempotent, and lossless on representative data. The new `ingest_reviews` behavior is correct, recoverable, and holds zero existing Extension messages on representative data. Not yet deploy-ready — blocked on §4.6 (production-dump rehearsal, LM public key, proxy-hop verification, management authorization). Nothing pushed; `main` untouched at `dc3b617`; changes live only on local branch `integration/desktop-phase10-12` (uncommitted).**
+**Status: patch applies cleanly to current production, is internally consistent, passes the full regression suite with no new failures, and its DB migration + backfill are additive, idempotent, and lossless on representative data. The new `ingest_reviews` behavior is correct, recoverable, and holds zero existing Extension messages on representative data. Not yet deploy-ready — blocked on §4.6 (production-dump rehearsal, LM public key, proxy-hop verification, management authorization). Nothing pushed; `main` untouched at `dc3b617`; changes are committed to local branch `integration/desktop-phase10-12` (commit `cf5a74c`, not pushed).**
+
+---
+
+## §5 — Production backup / isolated restore / migration verification (prepared; awaiting access + final approval)
+
+Run strictly in this order. Nothing here touches the live DB except the **read-only** `pg_dump` in step 1. Steps 2–4 run on the isolated copy; step 5 (production migration) stays blocked until final management approval.
+
+1. **Production backup (read-only).** `pg_dump -Fc "$PROD_DATABASE_URL" -f prod_$(date +%Y%m%d_%H%M).dump` — custom format, keep **outside Git**, record size + sha256. Low load; no schema/data change.
+2. **Isolated restore.** `createdb csr_prod_rehearsal` on a separate instance (NOT production); `pg_restore --no-owner --no-privileges -d csr_prod_rehearsal prod_*.dump`. Compare `users/conversations/messages/audit_jobs/voice_assets` counts vs production (must match).
+3. **Migration rehearsal on the copy.** `psql -v ON_ERROR_STOP=1 -f phase12/01-preflight.sql`, then `02-migration.sql`, then loop `03-backfill.sql` over 20k id ranges to max(messages.id), then `01-preflight.sql` again. Confirm: 5 new tables, `messages.source_key/source_kind`, `uq_message_source_key` valid, `source_key` fully backfilled, **row counts unchanged**.
+4. **Verification on the copy.** Content checksums of `messages` (non-timestamp cols + `occurred_at` epoch) and `conversations` must equal the pre-migration copy. Re-run `02` + `03` to confirm idempotency (`UPDATE 0`). Measure `ingest_reviews` exposure on the real production shape (title collisions / keyless / desktop rows / aliases).
+5. **Production migration (BLOCKED).** Only after steps 1–4 pass on a production dump **and** written management authorization: during a quiet window, `01 → 02 → (03 loop) → 01` against production; keep the step-1 dump as rollback. Old code ignores the new columns/tables, so a code rollback needs no schema rollback.
+
+### Access requirements (please provide)
+- **Production `DATABASE_URL`** (read access) **or** a management-produced production `pg_dump` file + its server major version.
+- **Isolated restore target** (separate Railway DB or local instance) with `CREATEDB` privilege — must not be production.
+- Confirmation a read-only `pg_dump` of production during low traffic is acceptable (and any required window).
+- **`CSR_LICENSE_TRUST`** hosted public-key JSON (pending — you will send).
+- **Railway proxy-chain** details to set `TRUSTED_PROXY_HOPS` (keep `0` until verified).
+- Written **management authorization** before step 5.
