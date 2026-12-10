@@ -171,3 +171,22 @@ docker exec -i csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -f - < pha
 ```
 
 Production migration (step 5 in §5) stays **blocked** until these pass on a real production dump and management gives written approval. Keep the step-1 dump as the rollback.
+
+---
+
+## §8 — Real production rehearsal results (isolated PostgreSQL 18, 2026-12-11)
+
+Read-only backup of the live Railway DB (`railway`, PG 18.6, user `csr_ro`, read-only txn) over an SSH tunnel; restored into a dedicated throwaway **PostgreSQL 18** container (dev stack untouched). `voice_assets` **row data** excluded from the copy (1.18 GB audio BYTEA the migration never touches; prod count 27,026 recorded separately). No production writes.
+
+**Licensing (prior turn):** production `/v1/authority` key is byte-identical to env `CSR_LICENSE_TRUST`; fingerprint reproduced exactly as `5B56-7176-F307-C45A-1890-3A23` using the LM's own algorithm with empty `ca_pem` (Railway public HTTPS), verified against LM source 1.2.0. All `verify()` claim tests pass.
+
+**Backup / restore — PASS.** Dump 18.9 MB (`-Fc`, 96 objects). Restored counts = production exactly: **26 users / 19,512 conversations / 133,468 messages / 390 audit_jobs**.
+
+**Migration 01→02→03→01 — PASS.** `02` 0 errors; backfill `source_key` **133,468/133,468**; unique index valid; 5/5 new tables. **Data preservation:** message and conversation content checksums **identical before/after**; counts unchanged. **Idempotent:** re-run `02` 0 errors, `03` `UPDATE 0`. (`01-preflight` errors pre-migration only on its explicitly "POST-MIGRATION ONLY" `source_key` line — it is a post-check; run after `02` it returns clean.)
+
+**`ingest_reviews` exposure on REAL data — the one item to decide.**
+- `keyless_msgs = 0`, `desktop_rows = 0`, `aliases = 0` → `probable_twin`, `call_twin`, and alias/resolve conflicts **cannot fire** on the current extension-only data.
+- `name_fallback_conflict`: **318** name-keyed conversations (`wa_id IS NULL`) share a title with a verified-id conversation of the same employee. Of these **243 are empty** (hold a review marker only) and **75 hold 2,218 messages**. (Context: 12,623 name-keyed vs 6,889 verified conversations.)
+- **Interpretation:** these are legacy duplicates — the same contact captured before `@lid` was readable (name key) and after (verified id). Those 2,218 messages are **already stored and remain in reports**; the migration changes nothing about them. The hold only affects a *future re-sync of a name-keyed chat that still has no readable id AND collides with a same-name verified chat*, diverting that payload to `ingest_reviews` (recoverable via `/admin/ingest-reviews/summary`, never merged or deleted). With extension v3.0.27 reading `@lid`, most such chats now sync under their verified conversation, so the realistic ongoing hold rate is below this 318 upper bound. **No data loss; management should decide whether to also run a one-time reconciliation of these duplicate pairs (separate from this migration).**
+
+**Net:** backup, restore, additive migration, backfill and idempotency all verified on real production data with zero data loss; the only behavioral consideration is the 318 legacy name/verified duplicate pairs surfacing to the review queue on future name-keyed re-syncs. Production migration remains blocked pending management approval.
