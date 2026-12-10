@@ -6,18 +6,34 @@ from contextlib import asynccontextmanager
 from sqlalchemy import select, func, distinct, and_, or_, not_, delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from fastapi import FastAPI, Depends, HTTPException, Response, Query
+from fastapi import FastAPI, Depends, HTTPException, Response, Query, Request
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from . import models
 from .db import get_db, create_tables
 from .security import hash_password, check_password, token_for, current_user, admin_only, assert_scope
+from .sync_permissions import router as sync_permissions_router, resolve_permission, revoke_all_for_employee, bearer as _sp_bearer
 from .schemas import SignUp, Login, Approval, ShiftSet, SyncIn, AuditRequest, ContactCorrection, VoiceUpload, VoiceFailure, AdminPasswordSet, PasswordChangeRequest, DrillPdf
 from . import reporting
 from .analysis import classify, build_summary, group_conversation_condition
 from .config import production_check
 from .sync_windows import since_for_sync
 from .media_recovery import can_promote_image_to_voice, can_promote_call_placeholder
+from . import identity as ident
+from . import rate_limit as rl
+
+
+def rl_user(group):
+    """Phase 8: per-employee rate limit (identity from the already-authenticated session / B1 token)."""
+    def dep(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+        rl.enforce(db, group, identity=user.id)
+    return dep
+
+
+def rl_admin(group):
+    def dep(user: models.User = Depends(admin_only), db: Session = Depends(get_db)):
+        rl.enforce(db, group, identity=user.id)
+    return dep
 from .legacy_dates import infer_date_order, recover_message_date, recover_with_company_evidence
 from .metrics import is_call_event, is_message_record
 from .voice_storage import decode_audio_url, write_audio, read_audio
@@ -31,6 +47,7 @@ async def lifespan(app):
     yield
 
 app=FastAPI(title='Scholarshiphive CSR API',version='3.0.0', lifespan=lifespan, docs_url='/docs')
+app.include_router(sync_permissions_router)  # B1 (CSR Desktop 3.0, additive)
 _WEB = Path(__file__).resolve().parents[2] / 'admin-web'
 if _WEB.exists():
     app.mount('/admin-assets', StaticFiles(directory=str(_WEB)), name='admin-assets')
@@ -46,13 +63,29 @@ def person(u):
             'pending_password_change':bool(u.pending_password_hash),
             'pending_password_requested_at':u.pending_password_requested_at.isoformat() if u.pending_password_requested_at else None}
 
-def log_event(db,actor,action,subject=None):
-    db.add(models.SecurityEvent(actor_id=actor,action=action,subject_id=subject))
+def log_event(db,actor,action,subject=None,source=None):
+    db.add(models.SecurityEvent(actor_id=actor,action=action,subject_id=subject,source=source))
+
+_UA_FAMILIES=(('Edg/','Edge'),('OPR/','Opera'),('Chrome/','Chrome'),('Firefox/','Firefox'),('Safari/','Safari'),('python-httpx','httpx'),('python-requests','requests'),('node','node'),('curl/','curl'),('Electron/','Electron'),('testclient','testclient'))
+def auth_source(request:Request)->str:
+    """Phase 9: sanitized authentication source for the audit trail - client address (trusted-proxy rule) + client family
+    only. Never credentials, cookies, tokens or the full user-agent string."""
+    ua=(request.headers.get('user-agent') or '')[:300]
+    fam=next((n for k,n in _UA_FAMILIES if k.lower() in ua.lower()),'other' if ua else 'none')
+    return f'ip={rl.client_ip(request)[:45]} ua={fam}'
 
 @app.get('/health')
 def health():return {'ok':True,'service':'csr-api'}
 
-@app.post('/auth/signup',status_code=201)
+# Phase 8.5: CSR Desktop compatibility descriptor (public, no secrets, no tenant data). A Desktop installation verifies
+# this BEFORE sending any employee credential. It proves API compatibility only - NOT authorization (licence: Phase 8.6).
+DESKTOP_COMPAT={'service':'csr-api','api':'csr-desktop-sync','api_version':1,
+    'capabilities':['sync_permissions','consent_horizon','source_checkpoints','desktop_source','conversation_aliases','ingest_reviews','rate_limits'],
+    'limits':{'messages_per_chat':20000,'chats_per_request':200}}
+@app.get('/desktop/compat')
+def desktop_compat():return DESKTOP_COMPAT
+
+@app.post('/auth/signup',status_code=201,dependencies=[Depends(rl.by_ip('signup'))])
 def signup(data:SignUp,db:Session=Depends(get_db)):
     number=re.sub(r'\s+','',data.whatsapp_number)
     if not re.fullmatch(r'\+?[0-9]{7,18}',number):raise HTTPException(422,'Enter your WhatsApp number with country code')
@@ -82,12 +115,17 @@ def signup(data:SignUp,db:Session=Depends(get_db)):
             'user_id':u.id,'employee_code':u.employee_code}
 
 @app.post('/auth/login')
-def login(data:Login,db:Session=Depends(get_db)):
+def login(data:Login,request:Request,db:Session=Depends(get_db)):
+    rl.enforce(db,'login',identity=str(data.email).lower(),ip=rl.client_ip(request))  # Phase 8
     u=db.scalar(select(models.User).where(models.User.email==str(data.email).lower()))
-    if not u or not check_password(data.password,u.password_hash):raise HTTPException(401,'Invalid email or password')
-    if not u.approved:raise HTTPException(403,'Pending admin approval')
-    if not u.active:raise HTTPException(403,'Account disabled')
-    log_event(db,u.id,'login',u.id);db.commit()
+    src=auth_source(request)
+    if not u or not check_password(data.password,u.password_hash):
+        # Phase 9: failed sign-ins are audited too (actor only when the account exists; no e-mail/password stored)
+        log_event(db,u.id if u else None,'login_failed',u.id if u else None,src);db.commit()
+        raise HTTPException(401,'Invalid email or password')
+    if not u.approved:log_event(db,u.id,'login_refused_pending',u.id,src);db.commit();raise HTTPException(403,'Pending admin approval')
+    if not u.active:log_event(db,u.id,'login_refused_disabled',u.id,src);db.commit();raise HTTPException(403,'Account disabled')
+    log_event(db,u.id,'login',u.id,src);db.commit()
     return {'access_token':token_for(u),'token_type':'bearer','user':person(u)}
 
 @app.post('/auth/request-password-change')
@@ -182,6 +220,8 @@ def change_employee(employee_id:int,change:Approval,user:models.User=Depends(adm
     if change.approved is not None:target.approved=change.approved
     if change.active is not None:target.active=change.active
     target.token_version+=1
+    if not target.active or not target.approved:  # B9: Desktop sync permission ends too
+        revoke_all_for_employee(db,target.id,'employee_disabled' if not target.active else 'employee_unapproved')
     log_event(db,user.id,'employee_status_changed',target.id);db.commit()
     return {'ok':True,'employee':person(target)}
 
@@ -208,6 +248,7 @@ def set_employee_password(employee_id:int,data:AdminPasswordSet,user:models.User
     if target.role!='employee':raise HTTPException(403,'Only employee passwords can be changed here')
     target.password_hash=hash_password(data.password)
     target.token_version+=1
+    revoke_all_for_employee(db,target.id,'password_reset')  # B9
     log_event(db,user.id,'employee_password_reset',target.id);db.commit()
     return {'ok':True,'employee_id':target.id}
 
@@ -224,12 +265,17 @@ def delete_employee(employee_id:int,user:models.User=Depends(admin_only),db:Sess
     uid=target.id
     conv_ids=select(models.Conversation.id).where(models.Conversation.employee_id==uid)
     msg_ids=select(models.Message.id).where(models.Message.conversation_id.in_(conv_ids))
+    db.execute(delete(models.ConversationAlias).where(models.ConversationAlias.employee_id==uid))
+    db.execute(delete(models.IngestReview).where(models.IngestReview.employee_id==uid))
+    db.execute(delete(models.SyncSourceCheckpoint).where(models.SyncSourceCheckpoint.employee_id==uid))
     db.execute(delete(models.VoiceAsset).where(models.VoiceAsset.message_id.in_(msg_ids)))
     db.execute(delete(models.Message).where(models.Message.conversation_id.in_(conv_ids)))
     db.execute(delete(models.Conversation).where(models.Conversation.employee_id==uid))
     db.execute(delete(models.SyncLog).where(models.SyncLog.employee_id==uid))
     db.execute(delete(models.SyncCheckpoint).where(models.SyncCheckpoint.employee_id==uid))
     db.execute(delete(models.SyncRun).where(models.SyncRun.employee_id==uid))
+    # B1 Desktop sync permissions (already revoked by disable/unapprove) reference the user row.
+    db.execute(delete(models.SyncPermission).where(models.SyncPermission.employee_id==uid))
     db.execute(delete(models.AuditJob).where(or_(models.AuditJob.employee_id==uid,models.AuditJob.requested_by==uid)))
     # Keep the audit trail but detach the actor reference so the user row can go.
     db.execute(update(models.SecurityEvent).where(models.SecurityEvent.actor_id==uid).values(actor_id=None))
@@ -249,6 +295,7 @@ def approve_password_change(employee_id:int,user:models.User=Depends(admin_only)
     target.password_hash=target.pending_password_hash
     target.pending_password_hash=None;target.pending_password_requested_at=None
     target.token_version+=1
+    revoke_all_for_employee(db,target.id,'password_changed')  # B9
     log_event(db,user.id,'password_change_approved',target.id);db.commit()
     return {'ok':True,'employee_id':target.id}
 
@@ -291,6 +338,9 @@ def dashboard(employee_id:int|None=None,user:models.User=Depends(current_user),d
     counts=dict(db.execute(a_stmt).all())
     latest=db.scalars(sync_stmt.limit(1)).first()
     checkpoint=db.get(models.SyncCheckpoint,target_id) if target_id is not None else None
+    # Phase 5: last successful sync from either collector (extension checkpoint or Desktop source watermark).
+    desk=db.get(models.SyncSourceCheckpoint,(target_id,ident.DESKTOP)) if target_id is not None else None
+    last_done=max([x if x.tzinfo else x.replace(tzinfo=timezone.utc) for x in (checkpoint.last_completed_at if checkpoint else None,desk.last_completed_at if desk else None) if x],default=None)
     if target_id is not None:
         unread=latest.unread_excluded if latest else 0
     else:
@@ -309,15 +359,37 @@ def dashboard(employee_id:int|None=None,user:models.User=Depends(current_user),d
         'unread_excluded':unread,
         'pending_audits':counts.get('pending',0)+counts.get('processing',0),
         'completed_audits':counts.get('completed',0),
-        'last_sync_at':(checkpoint.last_completed_at.isoformat() if checkpoint and checkpoint.last_completed_at else (latest.created_at.isoformat() if latest and (target_id is None or not db.scalar(select(models.SyncRun.id).where(models.SyncRun.employee_id==target_id).limit(1))) else None)),
+        'last_sync_at':(last_done.isoformat() if last_done else (latest.created_at.isoformat() if latest and (target_id is None or not db.scalar(select(models.SyncRun.id).where(models.SyncRun.employee_id==target_id).limit(1))) else None)),
         'latest_sync_status':latest.status if latest else 'never',
         'note':'Unread metric is last observed excluded count, not guaranteed live WhatsApp state.'}
 
-@app.post('/sync/start')
-def start_sync(user:models.User=Depends(current_user),db:Session=Depends(get_db)):
+@app.get('/sync-permissions/me')
+def sync_permission_me(auth=Depends(_sp_bearer),db:Session=Depends(get_db)):
+    """B1 read-only own-stats for the Desktop: same canonical counts as /dashboard."""
+    if not auth or not auth.credentials.startswith('csrsp_'):raise HTTPException(401,'Sync permission token required')
+    perm,user=resolve_permission(auth.credentials,db)
+    rl.enforce(db,'perm_me',identity=perm.id)  # Phase 8
+    d=dashboard(employee_id=None,user=user,db=db)
+    from .sync_permissions import _public
+    # Phase 4: whatsapp_number lets the WhatsApp provider compare the linked account's verified identity
+    # with the CSR record (it never assumes ownership when they differ or the record has no number).
+    return {'employee':{'id':user.id,'employee_code':user.employee_code,'name':user.full_name,'email':user.email,
+                        'whatsapp_number':user.whatsapp_number or ''},
+            'permission':_public(perm),
+            'stats':{'chats':d['chats'],'messages':d['messages'],'last_sync_at':d['last_sync_at'],
+                     'latest_sync_status':d['latest_sync_status']}}
+
+@app.post('/sync/start',dependencies=[Depends(rl_user('sync_run'))])
+def start_sync(data:dict|None=None,user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     if user.role!='employee':raise HTTPException(403,'Employee sync only')
     now_at=datetime.now(timezone.utc)
-    checkpoint=db.get(models.SyncCheckpoint,user.id)
+    # Phase 5: {'source':'desktop'} uses the Desktop provider's own watermark (same 8-day / 90-minute rules);
+    # the extension (no source) keeps the existing sync_checkpoints semantics unchanged.
+    source=ident.DESKTOP if isinstance(data,dict) and data.get('source')==ident.DESKTOP else None
+    if source:
+        checkpoint=db.get(models.SyncSourceCheckpoint,(user.id,source))
+    else:
+        checkpoint=db.get(models.SyncCheckpoint,user.id)
     previous=checkpoint.last_completed_at if checkpoint else None
     # First successful import: eight rolling 24-hour days. Subsequent syncs:
     # bounded overlap also rechecks media that became visible after an earlier sync.
@@ -325,13 +397,13 @@ def start_sync(user:models.User=Depends(current_user),db:Session=Depends(get_db)
     if (now_at-since_at).days>729:
         raise HTTPException(409,'Sync gap exceeds collector history limit; contact the admin for review')
     run=models.SyncRun(id=str(uuid.uuid4()),employee_id=user.id,since_at=since_at,
-                       planned_until=now_at,initial=previous is None)
+                       planned_until=now_at,initial=previous is None,source=source)
     db.add(run);db.commit()
     return {'run_id':run.id,'since_at':since_at.isoformat(),
             'until_at':now_at.isoformat(),'initial':run.initial,
             'window_hours':max(1,(now_at-since_at).total_seconds()/3600)}
 
-@app.post('/sync/finish')
+@app.post('/sync/finish',dependencies=[Depends(rl_user('sync_run'))])
 def finish_sync(data:dict,user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     if user.role!='employee':raise HTTPException(403,'Employee sync only')
     run=db.get(models.SyncRun,str(data.get('run_id','')))
@@ -339,10 +411,16 @@ def finish_sync(data:dict,user:models.User=Depends(current_user),db:Session=Depe
     if run.status=='completed':return {'ok':True,'completed_at':run.completed_at.isoformat(),'already_completed':True}
     if run.status!='processing':raise HTTPException(409,'Sync run is not active')
     if run.batches_saved<1:raise HTTPException(409,'Cannot finish a sync without an acknowledged upload')
-    checkpoint=db.get(models.SyncCheckpoint,user.id)
-    if not checkpoint:
-        checkpoint=models.SyncCheckpoint(employee_id=user.id)
-        db.add(checkpoint)
+    if run.source:
+        checkpoint=db.get(models.SyncSourceCheckpoint,(user.id,run.source))
+        if not checkpoint:
+            checkpoint=models.SyncSourceCheckpoint(employee_id=user.id,source=run.source)
+            db.add(checkpoint)
+    else:
+        checkpoint=db.get(models.SyncCheckpoint,user.id)
+        if not checkpoint:
+            checkpoint=models.SyncCheckpoint(employee_id=user.id)
+            db.add(checkpoint)
     # Never move a checkpoint backwards when two browser windows overlap.
     existing=checkpoint.last_completed_at
     if not existing or run.planned_until>existing:checkpoint.last_completed_at=run.planned_until
@@ -351,7 +429,10 @@ def finish_sync(data:dict,user:models.User=Depends(current_user),db:Session=Depe
     db.commit()
     return {'ok':True,'completed_at':checkpoint.last_completed_at.isoformat()}
 
-@app.post('/sync/chats')
+def _bare_source_id(source:str)->str:
+    return ident.bare_source_id(source)
+
+@app.post('/sync/chats',dependencies=[Depends(rl_user('sync_chats'))])
 def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     # A user can sync only into their own server-selected employee account. Never trust employee_id from client.
     if user.role!='employee':raise HTTPException(403,'Employee sync only')
@@ -361,7 +442,7 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
         if not run or run.employee_id!=user.id or run.status!='processing':
             raise HTTPException(409,'Invalid or inactive sync run')
     new_messages=0;new_call_placeholders=0;review=0
-    voice_assets_added=0
+    voice_assets_added=0;held=0;unresolved=[]
     # A single employee's WhatsApp session has one date locale. Trusted exact
     # source/event pairs can disambiguate old strings such as 10/11/2026.
     # Limit the sample and never use previously recovered/inferred times as proof.
@@ -392,7 +473,23 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
         # When the collector supplied a stable WhatsApp id (JID/@lid), record it so
         # same-name duplicates can be told apart and superseded leftovers archived.
         wa_id=external if external.endswith(('@c.us','@g.us','@lid')) else None
-        c=db.scalar(select(models.Conversation).where(models.Conversation.employee_id==user.id,models.Conversation.external_key==key))
+        is_desktop=(chat.source or '').strip().lower()==ident.DESKTOP
+        # Phase 5: exact key (existing behaviour) first, then verified WhatsApp aliases (phone JID <-> @lid).
+        # Several candidate conversations = ambiguous: the chat is held for review, never merged.
+        c,chat_ids,conflict=ident.resolve_conversation(db,user.id,chat,external,key)
+        if not conflict and not wa_id:
+            # Extension name-key fallback (no readable WhatsApp id): never let a name merge different customers.
+            reason=ident.name_fallback_conflict(db,user.id,chat,external,c)
+            if reason:
+                ident.hold(db,user.id,'conversation_identity',reason,chat.model_dump(),
+                           conversation_id=c.id if c else None,candidates=str(c.id) if c else '',source=chat.source or 'extension')
+                held+=max(1,len(chat.messages));unresolved.append(chat.id or chat.title);review+=1
+                continue
+        if conflict:
+            ident.hold(db,user.id,'conversation_identity','Identifiers of this chat belong to more than one existing conversation',
+                       chat.model_dump(),candidates=','.join(map(str,conflict)),source=chat.source)
+            held+=max(1,len(chat.messages));unresolved.append(chat.id or chat.title);review+=1
+            continue
         # First sighting of a contact's stable @lid: adopt the conversation the
         # pre-@lid (name-keyed) sync created for the same contact, instead of
         # creating a duplicate row. Only a conversation that has NO wa_id yet is
@@ -412,15 +509,24 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                     legacy.wa_id=wa_id
                     c=legacy
         if not c:
-            c=models.Conversation(employee_id=user.id,external_key=key,title=chat.title,contact_number=chat.contact_number,needs_review=chat.needs_review,review_reason=chat.review_reason,wa_id=wa_id)
-            db.add(c);db.flush()
+            try:
+                with db.begin_nested():
+                    c=models.Conversation(employee_id=user.id,external_key=key,title=chat.title,contact_number=chat.contact_number,needs_review=chat.needs_review,review_reason=chat.review_reason,wa_id=wa_id)
+                    db.add(c);db.flush()
+            except IntegrityError:  # created concurrently by the other collector
+                c=db.scalar(select(models.Conversation).where(models.Conversation.employee_id==user.id,models.Conversation.external_key==key))
         else:
-            c.title=chat.title
-            if wa_id:c.wa_id=wa_id
-            if chat.contact_number:c.contact_number=chat.contact_number
+            # Conflict policy: the Desktop never replaces an existing title / number / wa_id (the extension's
+            # saved-contact label wins); it only fills gaps. Extension behaviour unchanged.
+            if not is_desktop or not (c.title or '').strip():c.title=chat.title
+            if wa_id and (not is_desktop or not c.wa_id):c.wa_id=wa_id
+            if chat.contact_number and (not is_desktop or not c.contact_number):c.contact_number=chat.contact_number
             # Successful extraction can clear an earlier needs_review marker.
             c.needs_review=bool(chat.needs_review and not chat.messages)
             c.review_reason=chat.review_reason if c.needs_review else ''
+        for alias,owner in ident.record_aliases(db,user.id,c,chat_ids,ident.DESKTOP if is_desktop else 'extension'):
+            ident.hold(db,user.id,'alias_conflict',f'{ident.jid_kind(alias)} identifier already belongs to conversation {owner}',
+                       {'conversation':c.id,'other':owner,'kind':ident.jid_kind(alias)},conversation_id=c.id,candidates=str(owner),source=chat.source)
         if c.needs_review:review+=1
         # Load fingerprints once. A duplicate can enrich an old record's missing
         # event timestamp without adding a message or changing any other data.
@@ -432,9 +538,33 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
         existing_source_ids=set(db.scalars(select(models.Message.source_message_id).where(
             models.Message.conversation_id==c.id,
             models.Message.source_message_id!='')).all())
+        # CSR Desktop 3.0 Phase 5 (additive): one WhatsApp message may arrive as the legacy serialized
+        # id (true_/false_<chat>_<ID>) from one collector and as the bare <ID> from another (Desktop
+        # provider / newer extension build). Track the bare form of every stored id so either form is
+        # recognised as already saved in this conversation (no second row; stored row left unchanged).
+        existing_bare={_bare_source_id(x) for x in existing_source_ids}
+        # Rows of the other identity kind (with / without a WhatsApp id) - only then is a twin check needed.
+        has_keyless=db.scalar(select(models.Message.id).where(models.Message.conversation_id==c.id,
+            models.Message.source_key.is_(None),models.Message.occurred_at.is_not(None)).limit(1)) is not None
+        has_keyed=bool(existing_bare)
         undated={m.fingerprint:m for m in db.scalars(select(models.Message).where(
             models.Message.conversation_id==c.id,models.Message.occurred_at.is_(None))).all()}
-        inserted_here=0
+        inserted_here=0;to_insert=[]
+        # Rows already stored under any id form of this payload's messages: ONE indexed lookup per chat.
+        payload_keys={_bare_source_id(x.source_message_id) for x in chat.messages if (x.source_message_id or '').strip()}
+        stored_by_key={}
+        if payload_keys & existing_bare:
+            keys=list(payload_keys & existing_bare)
+            for i in range(0,len(keys),1000):
+                for row in db.scalars(select(models.Message).where(models.Message.conversation_id==c.id,models.Message.source_key.in_(keys[i:i+1000]))):
+                    stored_by_key[row.source_key]=row
+        # Phase 8.3: rows already loaded above are reused for exact-id lookups (was one un-indexed query per re-sent
+        # message -> quadratic on large chats). Exact source_message_id match only; anything else uses the original query.
+        def _saved_by_source(src,_m=stored_by_key,_cid=c.id):
+            row=_m.get(_bare_source_id(src))
+            if row is not None and row.source_message_id==src:
+                return row
+            return db.scalar(select(models.Message).where(models.Message.conversation_id==_cid,models.Message.source_message_id==src))
         # Per-chat exact epochs supplement employee-level date-order evidence.
         incoming_evidence=[]
         for sample in chat.messages:
@@ -456,6 +586,24 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
             # Direction is established by the original WhatsApp message ID
             # whenever it explicitly identifies the owner of the message.
             source=(m.source_message_id or '').strip()
+            sk=_bare_source_id(source) if source else None
+            occ,occ_q=None,'unknown'
+            if m.timestamp_ms is not None and m.timestamp_quality in ('exact','inferred'):
+                try:
+                    occ=datetime.fromtimestamp(m.timestamp_ms/1000,timezone.utc);occ_q=m.timestamp_quality
+                    if not (datetime(2000,1,1,tzinfo=timezone.utc)<=occ<=datetime.now(timezone.utc)+timedelta(days=2)):occ,occ_q=None,'unknown'
+                except (ValueError,OSError,OverflowError):occ,occ_q=None,'unknown'
+            if sk and sk in existing_bare:
+                # Same WhatsApp message already stored (any id form / collector): enrich gaps, never duplicate.
+                # Desktop input, or any input on a Desktop (protocol-verified) row -> gap-filling only. Extension
+                # input on an extension row with the identical id keeps the existing correction paths below.
+                saved=stored_by_key.get(sk)
+                if saved is not None:
+                    if is_desktop or saved.source_kind==ident.DESKTOP:
+                        voice_assets_added+=ident.enrich(db,saved,m,desktop=is_desktop,occurred=occ,quality=occ_q)
+                        continue
+                    if source!=saved.source_message_id:
+                        continue
             if source and re.match(r'^(?:true|false)_[^\s|]{6,}$',source,re.I):
                 m.fromMe=source.lower().startswith('true_')
                 if source in existing_source_ids:
@@ -464,9 +612,7 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                     # quoted preview). Text messages only; media rows are handled
                     # by the promotion branches below.
                     if m.text:
-                        saved_txt=db.scalar(select(models.Message).where(
-                            models.Message.conversation_id==c.id,
-                            models.Message.source_message_id==source))
+                        saved_txt=_saved_by_source(source)
                         if saved_txt and saved_txt.text!=m.text and (saved_txt.media or '').lower() not in ('voice','audio','call'):
                             saved_txt.text=m.text
                     # An older WhatsApp DOM can expose an audio avatar before
@@ -474,9 +620,7 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                     # saved as an *empty image placeholder*, upgrade it safely
                     # without creating a second message or changing text.
                     if (m.media or '').lower() in ('voice', 'audio'):
-                        saved=db.scalar(select(models.Message).where(
-                            models.Message.conversation_id==c.id,
-                            models.Message.source_message_id==source))
+                        saved=_saved_by_source(source)
                         if saved and can_promote_image_to_voice(
                             saved_media=saved.media, saved_text=saved.text,
                             incoming_media=m.media, existing_source=saved.source_message_id,
@@ -494,9 +638,7 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                     # saved as an EMPTY media placeholder. Only a strong exact
                     # ID match and pre-existing system-call wording qualify.
                     elif (m.media or '').strip().lower() == 'call':
-                        saved=db.scalar(select(models.Message).where(
-                            models.Message.conversation_id==c.id,
-                            models.Message.source_message_id==source))
+                        saved=_saved_by_source(source)
                         if saved and can_promote_call_placeholder(
                             saved_media=saved.media, saved_text=saved.text,
                             incoming_media=m.media, existing_source=saved.source_message_id,
@@ -504,7 +646,9 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                             saved.media='call'
                             if m.mediaDuration:saved.media_duration=m.mediaDuration
                     continue
-                existing_source_ids.add(source)
+                if _bare_source_id(source) in existing_bare:
+                    continue
+                existing_source_ids.add(source);existing_bare.add(_bare_source_id(source))
             # Current WhatsApp exposes a bare message id (uppercase hex, no
             # true_/false_ prefix). The legacy block above skips it, so these
             # never reached existing_source_ids and text duplicates slipped
@@ -516,9 +660,7 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
             #  bare id does not encode message ownership.)
             if source and not re.match(r'^(?:true|false)_', source, re.I):
                 if source in existing_source_ids:
-                    saved=db.scalar(select(models.Message).where(
-                        models.Message.conversation_id==c.id,
-                        models.Message.source_message_id==source))
+                    saved=_saved_by_source(source)
                     if saved:
                         if saved.from_me!=bool(m.fromMe): saved.from_me=bool(m.fromMe)
                         if m.sender and saved.sender!=m.sender: saved.sender=m.sender
@@ -527,7 +669,9 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                         # the quoted preview instead of the actual message).
                         if m.text and saved.text!=m.text: saved.text=m.text
                     continue
-                existing_source_ids.add(source)
+                if _bare_source_id(source) in existing_bare:
+                    continue
+                existing_source_ids.add(source);existing_bare.add(_bare_source_id(source))
             # Voice without full directional ID: dedup only by exact source ID;
             # never merge recordings solely by duration or timestamp.
             if (m.media or '').lower() in ('voice','audio') and source:
@@ -554,20 +698,24 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                 if occurred is not None:quality='recovered'
             if fingerprint not in known:
                 known.add(fingerprint)
-                message_row=models.Message(conversation_id=c.id,fingerprint=fingerprint,sender=m.sender,from_me=m.fromMe,
+                # Identity cannot be proven against an existing row of the other kind (one has a WhatsApp id, the
+                # other not; same direction/media/text within 2 min): hold for review instead of a possible duplicate.
+                if occurred is not None and (m.media or '').strip().lower()=='call':
+                    twin=ident.call_twin(db,c.id,m,occurred,desktop=is_desktop)
+                    if twin:
+                        if ident.hold(db,user.id,'message_identity','Possible duplicate call reported by the other collector (different ids)',
+                                      m.model_dump(),conversation_id=c.id,candidates=str(twin),source=chat.source):held+=1
+                        continue
+                if occurred is not None and ((sk and has_keyless) or (not sk and has_keyed)):
+                    twin=ident.probable_twin(db,c.id,m,occurred,keyed=not sk)
+                    if twin:
+                        if ident.hold(db,user.id,'message_identity','Possible duplicate of an existing message without a shared WhatsApp id',
+                                      m.model_dump(),conversation_id=c.id,candidates=str(twin),source=chat.source):held+=1
+                        continue
+                to_insert.append(dict(conversation_id=c.id,fingerprint=fingerprint,sender=m.sender,from_me=m.fromMe,
                     text=m.text,timestamp=m.timestamp,media=m.media,media_duration=m.mediaDuration,
-                    source_message_id=m.source_message_id,occurred_at=occurred,time_quality=quality)
-                db.add(message_row)
-                if (m.media or '').lower() in ('voice','audio'):
-                    db.flush()
-                    db.add(models.VoiceAsset(message_id=message_row.id,status='pending' if m.source_message_id else 'source_missing'))
-                    voice_assets_added+=1
-                # A call event is persisted, but isn't a newly saved chat message.
-                if (m.media or '').strip().lower() == 'call':
-                    new_call_placeholders+=1
-                else:
-                    new_messages+=1
-                inserted_here+=1
+                    source_message_id=m.source_message_id,occurred_at=occurred,time_quality=quality,
+                    source_key=sk or None,source_kind=ident.DESKTOP if is_desktop else None))
             else:
                 if fingerprint in undated and occurred is not None:
                     undated[fingerprint].occurred_at=occurred
@@ -584,6 +732,17 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
                             voice_assets_added+=1
                         elif asset.status=='source_missing':
                             asset.status='pending'
+        # Phase 5: one batched insert per chat; only if another collector inserted the same message concurrently
+        # (unique source_key / fingerprint) is the chat retried row by row, skipping the duplicates.
+        for row in ident.insert_rows(db,to_insert):
+            media=(row.media or '').strip().lower()
+            if media in ('voice','audio'):
+                db.add(models.VoiceAsset(message_id=row.id,status='pending' if row.source_message_id else 'source_missing'))
+                voice_assets_added+=1
+            # A call event is persisted, but isn't a newly saved chat message.
+            if media=='call':new_call_placeholders+=1
+            else:new_messages+=1
+            inserted_here+=1
         if inserted_here:c.last_seen_at=models.now()
         # Business category is independent of needs_review (spec 2): a chat that
         # needs review still keeps its real lead/staff/unclassified category.
@@ -595,9 +754,9 @@ def sync_chats(data:SyncIn,user:models.User=Depends(current_user),db:Session=Dep
     db.commit()
     return {'ok':True,'conversations_seen':len(data.chats),'new_messages':new_messages,
             'new_call_placeholders':new_call_placeholders,'voice_assets_queued':voice_assets_added,'needs_review':review,
-            'unread_excluded':data.unread_count,'sync_id':log.id}
+            'unread_excluded':data.unread_count,'sync_id':log.id,'held_for_review':held,'unresolved_chats':unresolved}
 
-@app.get('/sync/voice-pending')
+@app.get('/sync/voice-pending',dependencies=[Depends(rl_user('voice'))])
 def voice_pending(limit:int=Query(12,ge=1,le=40),user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     if user.role!='employee':raise HTTPException(403,'Employee voice sync only')
     # Retrieve only own, never uploaded, bounded retry candidates. No file data in response.
@@ -610,7 +769,7 @@ def voice_pending(limit:int=Query(12,ge=1,le=40),user:models.User=Depends(curren
         models.Message.source_message_id!='').order_by(models.VoiceAsset.id).limit(limit)).all()
     return {'voices':[{'message_id':voice.message_id,'source_message_id':source} for voice,source in rows]}
 
-@app.post('/sync/voice-upload')
+@app.post('/sync/voice-upload',dependencies=[Depends(rl_user('voice'))])
 def voice_upload(data:VoiceUpload,user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     if user.role!='employee':raise HTTPException(403,'Employee voice sync only')
     voice=db.scalar(select(models.VoiceAsset).join(models.Message,
@@ -634,7 +793,7 @@ def voice_upload(data:VoiceUpload,user:models.User=Depends(current_user),db:Sess
     db.commit()
     return {'ok':True,'bytes_saved':len(audio)}
 
-@app.post('/sync/voice-failure')
+@app.post('/sync/voice-failure',dependencies=[Depends(rl_user('voice'))])
 def voice_failure(data:VoiceFailure,user:models.User=Depends(current_user),db:Session=Depends(get_db)):
     if user.role!='employee':raise HTTPException(403,'Employee voice sync only')
     voice=db.scalar(select(models.VoiceAsset).join(models.Message,
@@ -649,6 +808,29 @@ def voice_failure(data:VoiceFailure,user:models.User=Depends(current_user),db:Se
     voice.error=data.reason[:220];voice.updated_at=datetime.now(timezone.utc)
     db.commit()
     return {'ok':True,'status':voice.status,'attempts':voice.attempts}
+
+@app.get('/admin/diagnostics/proxy-chain')
+def proxy_chain_diagnostic(request:Request,user:models.User=Depends(admin_only)):
+    """Phase 10 prep: read-only check used ONCE to verify the real Railway proxy chain before TRUSTED_PROXY_HOPS is set.
+    Shows only the CALLING admin's own request path (no storage, no other users). Compare `forwarded_for` with the admin's
+    known public address: the number of trailing proxy entries after it is the hop count."""
+    chain=[x.strip()[:45] for x in (request.headers.get('x-forwarded-for') or '').split(',') if x.strip()][:10]
+    return {'forwarded_for':chain,'entries':len(chain),'peer':(request.client.host if request.client else '')[:45],
+            'configured_trusted_proxy_hops':rl.TRUSTED_PROXY_HOPS,'resolved_client_ip':rl.client_ip(request)[:45]}
+
+@app.get('/admin/ingest-reviews/summary')
+def ingest_review_summary(user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
+    """Phase 5 diagnostic: records HELD instead of merged (identity not provable). Counts + reasons only; no
+    message contents, numbers or payloads are returned. Full review/resolve interface: Phase 7."""
+    R=models.IngestReview
+    rows=db.execute(select(R.employee_id,models.User.employee_code,R.kind,R.status,R.reason,R.source,func.count(),
+        func.min(R.created_at),func.max(R.created_at)).join(models.User,models.User.id==R.employee_id)
+        .group_by(R.employee_id,models.User.employee_code,R.kind,R.status,R.reason,R.source)
+        .order_by(R.employee_id,R.kind)).all()
+    items=[{'employee_id':r[0],'employee_code':r[1],'kind':r[2],'status':r[3],'reason':r[4],'source':r[5] or 'extension',
+            'count':r[6],'first_at':r[7].isoformat() if r[7] else None,'last_at':r[8].isoformat() if r[8] else None} for r in rows]
+    return {'open':sum(i['count'] for i in items if i['status']=='open'),'total':sum(i['count'] for i in items),'groups':items,
+            'note':'Held records are stored complete and are not counted as synchronized messages until resolved.'}
 
 @app.post('/admin/voices/{message_id}/retry')
 def voice_retry(message_id:int,user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
@@ -798,8 +980,9 @@ def admin_call_events(employee_id:int|None=None,start:date|None=None,end:date|No
     events=[]
     for m,c,counselor in records:
         source=str(m.source_message_id or '')
-        strong=source.lower().startswith(('true_','false_'))
-        outgoing=resolve_from_me(m.from_me,m.sender,source,c.title,counselor)
+        desktop=m.source_kind==ident.DESKTOP  # Phase 5: protocol-key direction = verified
+        strong=desktop or source.lower().startswith(('true_','false_'))
+        outgoing=bool(m.from_me) if desktop else resolve_from_me(m.from_me,m.sender,source,c.title,counselor)
         actor=counselor if outgoing else (c.display_name_override or c.title)
         events.append({'id':m.id,'conversation_id':c.id,'employee_id':c.employee_id,
             'contact_name':c.display_name_override or c.title,'employee_name':counselor,
@@ -924,6 +1107,8 @@ def conversation_detail(conversation_id:int,user:models.User=Depends(admin_only)
     def direction_evidence(m):
         src=str(m.source_message_id or '').strip().lower()
         if src.startswith(('true_','false_')):return 'whatsapp_id'
+        # Phase 5: Desktop rows carry direction from the WhatsApp protocol key itself (verified, not inferred).
+        if m.source_kind==ident.DESKTOP:return 'whatsapp_id'
         actor=' '.join(str(m.sender or '').split()).casefold()
         owner=' '.join(employee_name.split()).casefold()
         contact=' '.join(str(c.title or '').split()).casefold()
@@ -936,7 +1121,7 @@ def conversation_detail(conversation_id:int,user:models.User=Depends(admin_only)
     built=[]
     for m in msgs:
         built.append({'id':m.id,'sender':m.sender,
-         'from_me':resolve_from_me(m.from_me,m.sender,m.source_message_id,c.title,employee_name),
+         'from_me':bool(m.from_me) if m.source_kind==ident.DESKTOP else resolve_from_me(m.from_me,m.sender,m.source_message_id,c.title,employee_name),
          'direction_source':direction_evidence(m),
          'source_id':m.source_message_id,'text':m.text,'timestamp':m.timestamp,
          'occurred_at':m.occurred_at.isoformat() if m.occurred_at else None,
@@ -994,7 +1179,7 @@ def admin_unread_summary(employee_id:int|None=None,user:models.User=Depends(admi
             'note':'Latest recorded unread-excluded count per employee, not a sum across syncs. Unread chat identities are not stored by this collector.'}
 
 
-@app.post('/audits',status_code=202)
+@app.post('/audits',status_code=202,dependencies=[Depends(rl_admin('admin_heavy'))])
 def submit_audit(data:AuditRequest,user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
     target=(data.employee_id if user.role=='admin' and data.employee_id is not None else user.id)
     assert_scope(user,target)
@@ -1072,7 +1257,7 @@ def audit_pdf(job_id:int,user:models.User=Depends(admin_only),db:Session=Depends
     if job.status!='completed' or not job.pdf_bytes:raise HTTPException(409,'PDF is not ready')
     return Response(job.pdf_bytes,media_type='application/pdf',headers={'Content-Disposition':f'attachment; filename="csr-audit-{job.id}.pdf"','Cache-Control':'no-store'})
 
-@app.post('/audits/{job_id}/drill-pdf')
+@app.post('/audits/{job_id}/drill-pdf',dependencies=[Depends(rl_admin('admin_heavy'))])
 def audit_drill_pdf(job_id:int,data:DrillPdf,user:models.User=Depends(admin_only),db:Session=Depends(get_db)):
     """Styled PDF of a single drill-down subset — the exact table shown in the admin popup."""
     job=db.get(models.AuditJob,job_id)

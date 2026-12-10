@@ -40,6 +40,8 @@ class MessageIn(BaseModel):
     source_message_id: str = Field(default='',max_length=200)
     timestamp_ms: int | None = None
     timestamp_quality: str = Field(default="unknown", max_length=20)
+    # Phase 5 (optional, Desktop provider only): WhatsApp reported an edit of this message id.
+    edited: bool = False
 
 class ChatIn(BaseModel):
     title: str = Field(min_length=1,max_length=200)
@@ -49,9 +51,14 @@ class ChatIn(BaseModel):
     # @lid identity is seen for the first time, instead of creating a duplicate.
     legacy_id: str = Field(default='',max_length=200)
     contact_number: str = Field(default='',max_length=60)
+    # Phase 8.3: per-chat cap 20,000 (same as the original CSR backend schemas.py:52). Larger payloads -> HTTP 422, never truncated.
     messages: list[MessageIn] = Field(default_factory=list,max_length=20000)
     needs_review: bool = False
     review_reason: str = Field(default='',max_length=300)
+    # Phase 5 (optional; the extension never sends them): collector name and the OTHER WhatsApp identifiers
+    # WhatsApp itself reported for this chat (phone JID <-> @lid). Names are never identifiers.
+    source: str = Field(default='',max_length=12)
+    aliases: list[str] = Field(default_factory=list,max_length=4)
 
 class SyncIn(BaseModel):
     chats: list[ChatIn] = Field(max_length=200)

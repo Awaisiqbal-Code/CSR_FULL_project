@@ -1,7 +1,7 @@
-import hashlib, hmac, secrets
+import hashlib, hmac, re, secrets
 from datetime import datetime, timedelta, timezone
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from . import models
@@ -28,9 +28,19 @@ def token_for(user: models.User) -> str:
     issued = datetime.now(timezone.utc)
     return jwt.encode({'sub':str(user.id),'ver':user.token_version,'iat':issued,'exp':issued+timedelta(hours=TOKEN_HOURS)}, JWT_SECRET, algorithm='HS256')
 
-def current_user(auth: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)) -> models.User:
+# B1 (CSR Desktop 3.0): sync-scoped tokens are accepted ONLY on these exact paths.
+SYNC_TOKEN_PATHS = frozenset({'/sync/start', '/sync/chats', '/sync/finish',
+                              '/sync/voice-pending', '/sync/voice-upload', '/sync/voice-failure'})
+SYNC_TOKEN_PREFIX = 'csrsp_'
+
+def current_user(request: Request, auth: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)) -> models.User:
     if not auth:
         raise HTTPException(401, 'Login required')
+    if auth.credentials.startswith(SYNC_TOKEN_PREFIX):
+        if request.url.path not in SYNC_TOKEN_PATHS:
+            raise HTTPException(401, 'Session invalid or expired')
+        from .sync_permissions import resolve_permission  # lazy: avoids import cycle
+        return resolve_permission(auth.credentials, db)[1]
     try:
         data = jwt.decode(auth.credentials, JWT_SECRET, algorithms=['HS256'])
         user = db.get(models.User, int(data['sub']))
@@ -40,9 +50,16 @@ def current_user(auth: HTTPAuthorizationCredentials | None = Depends(bearer), db
     except (jwt.InvalidTokenError, ValueError, KeyError, TypeError):
         raise HTTPException(401, 'Session invalid or expired')
 
-def admin_only(user: models.User = Depends(current_user)) -> models.User:
+# Closure review: revocation / disable actions are never blocked by an ordinary rate limit.
+_RATE_EXEMPT = (('PATCH', re.compile(r'^/admin/employees/\d+$')), ('POST', re.compile(r'^/admin/sync-permissions/\d+/revoke$')))
+
+
+def admin_only(request: Request, user: models.User = Depends(current_user), db: Session = Depends(get_db)) -> models.User:
     if user.role != 'admin':
         raise HTTPException(403, 'Admin access required')
+    if not any(request.method == m and rx.match(request.url.path) for m, rx in _RATE_EXEMPT):
+        from .rate_limit import enforce  # Phase 8: per-admin limit (identity-based, never IP-based)
+        enforce(db, 'admin', identity=user.id)
     return user
 
 def assert_scope(user: models.User, employee_id: int):

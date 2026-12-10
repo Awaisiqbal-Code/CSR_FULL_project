@@ -15,6 +15,13 @@ elif DB_URL.startswith('postgresql://'):
 
 JWT_SECRET = os.getenv('JWT_SECRET', '').strip()
 TOKEN_HOURS = int(os.getenv('TOKEN_HOURS', '12'))
+# B1 sync permission (CSR Desktop 3.0). Service key authenticates the local Desktop sync
+# service when issuing/renewing/revoking; empty -> issuance disabled (fail closed).
+SYNC_SERVICE_KEY = os.getenv('SYNC_SERVICE_KEY', '').strip()
+SYNC_PERMISSION_DAYS = max(1, min(90, int(os.getenv('SYNC_PERMISSION_DAYS', '30'))))
+# Phase 6: consent horizon. Background renewal may rotate a token only inside the employee's original explicit
+# authorization; after this many days the employee must re-authorize (no silent, indefinite extension).
+SYNC_CONSENT_DAYS = max(7, min(365, int(os.getenv('SYNC_CONSENT_DAYS', '90'))))
 ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', '')
 ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', '')
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')

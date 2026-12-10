@@ -1,0 +1,102 @@
+# CSR Desktop Integration — Readiness Report (Phase 10 + 12)
+
+**Date:** 2026-12-10 · **Mode:** read-only inspection. No code changed, no migration run, nothing pushed, no Railway/DB changes.
+**Prepared for the Section 12 deployment-approval checkpoint.** Items needing access I do not have are listed as blockers.
+
+---
+
+## 1. Production source (verified)
+| Item | Value |
+|---|---|
+| GitHub repo | `https://github.com/Awaisiqbal-Code/CSR_FULL_project` |
+| Production branch | `main` (auto-deploys to Railway) |
+| Current deployed commit (HEAD) | `dc3b617` — "Raise per-chat sync message cap to 20000 + v3.0.27 extension fix + workflow docs" |
+| Working tree | clean (untracked only: `phase10/`, `phase12/`, `SYNC_DIAGNOSIS.md`, this file) |
+| Backend URL | `https://csrfullproject-production.up.railway.app` |
+
+## 2. Package inventory + checksums (verified)
+- Folders present: `phase10/` (10 backend files + `backend.patch` + `MANIFEST.json`), `phase12/` (3 SQL + runbook). Paths match the MANIFEST.
+- **Package integrity: PASS.** All 10 delivered files match their `bundle_sha256` in MANIFEST exactly (4 new: `identity.py`, `installation_credentials.py`, `rate_limit.py`, `sync_permissions.py`; 6 modified: `config/db/main/models/schemas/security`).
+- **`production_guard.py`: correctly absent** from the bundle and not imported by any delivered file (only named in MANIFEST `excluded_local_only`). ✔ requirement "never merge production_guard".
+
+## 3. Base-version mismatch — understood, not blocking
+- **All 6 modified files' `original_sha256` differ from the current repo files.** The bundle was built against an older `backend/` snapshot than today's `main`.
+- **However `git apply --check -p1 --directory=backend phase10/backend.patch` returns clean (exit 0).** The patch's context lines still match current `main`, so there is **no textual conflict** — including with the live 422 fix (the schemas hunk's context already carries `max_length=20000` and only *adds* fields/comments).
+- Implication: a textual apply is safe, but because the base differs, a **semantic review of the `main.py` hunks (~600 lines) is still required before deploy** to be certain no newer production behaviour is silently overwritten between hunks. (Textual apply cannot collide; this guards against logic drift.)
+
+### 3a. Semantic review of `main.py` (done 2026-12-10 — applied to a throwaway copy, diffed; repo untouched)
+Net diff **+249 / −64**. Method: applied the patch to a scratch copy and diffed the real before/after.
+- **No existing route removed.** Every removed `@app.*` line is re-added with the same path+method plus a rate-limit dependency. New endpoints are additive: `/desktop/compat`, `/sync-permissions/me`, `/admin/diagnostics/proxy-chain`, `/admin/ingest-reviews/summary`.
+- **`/sync/start`, `/sync/finish`:** Extension (no `source`) keeps the exact original `SyncCheckpoint` path; Desktop (`source='desktop'`) uses `SyncSourceCheckpoint`. Preserved. ✔
+- **`/sync/chats` common path PRESERVED:** every existing correction branch (`saved_txt`, image→voice, call promotion, bare-id direction/sender/text update), the `fingerprint` dedup, the 20 000 cap, and voice/call counting all remain. The only structural change is a **performance optimization**: per-row `db.add` replaced by a batched `to_insert`+`ident.insert_rows` (savepoint fallback on unique violation), and per-message `SELECT` replaced by a preloaded `_saved_by_source` that falls back to the identical query. Same rows saved, faster on large chats. ✔ (requirement: 20k cap + large-chat perf.)
+- **`resolve_conversation` (identity.py:63):** exact `external_key` match returns first → Extension unchanged. The multi-candidate *conflict → hold* path is effectively **unreachable for Extension payloads** (they send no `aliases`; the alias table is UNIQUE per employee), so the Extension is not diverted here. ✔
+- **NEW divert-to-review behavior (flag for validation):** three paths can now send a chat/message to `ingest_reviews` instead of saving, to prevent cross-collector duplicates/mismerges. Messages are **not lost** (recoverable; surfaced by `/admin/ingest-reviews/summary`), but they change Extension-only outcomes in edge cases:
+  1. `name_fallback_conflict` — only for **id-less (name-keyed) chats** (extension couldn't read a @c.us/@lid id) whose name collides with a verified-id conversation, or that carry conflicting phone/JID signals → whole chat held (its messages not saved that run).
+  2. `probable_twin` / `call_twin` — a *new* message/call is held if an existing row of the **opposite id-kind** (keyed vs keyless `source_key`) has the same direction+media+exact text within 2 minutes.
+  Impact is bounded (most current-extension chats have a readable @lid/@c.us id and most messages have a source id), but it is a real behavior change. **Must be measured on the isolated restored DB with real Extension payloads before production** — count how many existing chats/messages would be held — so this does not become a second (backend-side) reason messages are missing from reports. This is independent of the known client-side harvest issue (see `SYNC_DIAGNOSIS.md`).
+- **Concurrency hardening (additive):** conversation create and message insert are wrapped in `begin_nested()` + `IntegrityError` fallback, for safe concurrent Extension/Desktop writes. ✔
+
+## 4. Extension compatibility (verified at code level)
+- `/sync/start` becomes `def start_sync(data:dict|None=None, ...)`. Extension sends `{}` → `data.get('source')` absent → `source=None` → **existing `sync_checkpoints` path unchanged**. Only Desktop's `{'source':'desktop'}` uses the new `SyncSourceCheckpoint`. ✔ "preserve existing /sync/start format".
+- `/sync/start` gains `dependencies=[Depends(rl_user('sync_run'))]` (rate limit). **`rl_user` keys on employee id, not IP** (`rate_limit.py`: "many employees behind one office IP are never throttled together"), so the office NAT does not throttle the fleet. Still: **verify in staging** that the Extension's existing cadence isn't limited.
+- No changes to audit engine, AI, PDF, lead categorisation, reporting, Super Admin frontend, or business auth were introduced by the bundle (per runbook §0; delivered files are the 10 backend modules only).
+
+## 5. Database scripts (reviewed — safe, additive)
+- **`02-migration.sql`:** additive + idempotent only. New tables (`sync_permissions`, `conversation_aliases`, `ingest_reviews`, `sync_source_checkpoints`, `rate_limit_counters`), new nullable columns (`messages.source_key`, `messages.source_kind`, `sync_runs.source`, `security_events.source`), and one partial unique index `uq_message_source_key ON messages(conversation_id, source_key) WHERE source_key IS NOT NULL` built `CONCURRENTLY` outside the transaction. No delete/merge/rewrite. New model classes in bundle `models.py` match these objects.
+- **`03-backfill.sql`:** batched by 20k id ranges, each its own transaction, touches only `source_key IS NULL`, re-runnable. Duplicate-safe: `row_number() … rn=1` + `NOT EXISTS` leaves duplicate `(conversation_id, source_key)` rows NULL, so the partial unique index cannot fail on them (matches runbook §3.3).
+- **`01-preflight.sql`:** read-only; prints row counts for users/conversations/messages and schema facts (used for before/after equality check).
+
+## 6. Blockers / missing access (cannot be done from here)
+1. **No production `DATABASE_URL` / Railway DB access** → cannot take the mandatory backup, restore to an isolated copy, or rehearse migration/backfill (runbook §2, task §6). **This is the main gate.**
+2. **No Railway service access** → cannot set env vars or read the current variable set to confirm nothing is overwritten.
+3. **`CSR_LICENSE_TRUST` pending** → hosted License Manager not yet deployed; its public-key JSON is required before enabling licensing verification (keep env unset/placeholder-free until provided).
+4. **Backend regression/integration suite not run** → needs a Postgres instance + deps; not executed, so **not claimed as passed**.
+5. **`TRUSTED_PROXY_HOPS`** must stay `0` until `GET /admin/diagnostics/proxy-chain` is checked on the deployed build (runbook §5).
+6. **GitHub push** is intentionally not done (awaiting authorization + the two items above).
+
+## 7. Recommended next steps (safe, in order)
+1. **Semantic review of the `main.py` hunks** against current `main` (guard against logic drift; textual apply already clean).
+2. Create an **integration branch** off `main`, apply the patch there (not `main`), run the existing test suite locally against a throwaway Postgres.
+3. Obtain a **production dump**, restore to an **isolated** DB, rehearse `01→02→03→01` and confirm user/conversation/message counts are identical; record timings.
+4. Hold for **management authorization + `CSR_LICENSE_TRUST`** before any production migration, env change, or push to `main`.
+
+## 8. Rollback (from runbook, confirmed sound)
+- Code: redeploy previous Railway deployment/commit; new tables/columns are ignored by old code — no schema rollback needed.
+- Desktop only: `CSR_REVOKED_INSTALLATIONS=<id>` or revoke in License Manager; Extension unaffected.
+- Data: restore from the §2 dump only if corruption is proven.
+
+---
+
+## §4 — Test execution results (isolated rehearsal, 2026-12-10)
+
+**Environment.** No production/Railway access (as required — nothing live was touched). Representative baseline = local dev DB `scholarshiphive_csr` (PostgreSQL 18.6): **2 users / 96 conversations / 1361 messages / 7 audit jobs / 171 voice assets**, on the *current-production* schema (pre-phase12). All work was done on an **isolated copy** `csr_rehearsal` in the local `csr3-postgres` container (PostgreSQL 16.16); the source was only read.
+
+### 4.1 Backup verification — PASS
+- `pg_dump` of the source → restored into isolated `csr_rehearsal`; row counts identical (2/96/1361/7/171). Only load notice was the harmless `transaction_timeout` GUC (v18→v16 text), no data impact.
+- Baseline then upgraded to the exact current-production schema by running main's `create_tables()` (adds `wa_id` etc.); confirmed no phase-10 tables/columns present before migration.
+
+### 4.2 Migration rehearsal (01→02→03→01) — PASS
+- `02-migration.sql`: rc=0. Created all 5 tables (`sync_permissions, conversation_aliases, ingest_reviews, sync_source_checkpoints, rate_limit_counters`), `messages.source_key/source_kind`, `sync_runs.source`, `security_events.source`, and partial unique index `uq_message_source_key`. **All 1361 rows preserved.**
+- `03-backfill.sql` (batched 20k): `source_key` filled 1361/1361, 0 null; zero `(conversation_id, source_key)` duplicates; unique index `indisvalid/indisready = true/true`.
+- **Idempotency:** re-running `02` = rc 0 (all IF-NOT-EXISTS skips); re-running `03` = `UPDATE 0`. Counts unchanged throughout. **No data loss.**
+
+### 4.3 Report / lead-categorization data integrity — PASS
+- Patch changes only 6 files (`config, db, main, models, schemas, security`). **No report/classification module touched** (`reporting.py`, `audit_intelligence.py`, `audit_metrics.py`, `analysis.py`, `ai_*` all unchanged).
+- Source vs migrated content checksums: conversations identical; messages non-timestamp columns identical; `occurred_at` (epoch) identical. (A raw-text checksum diff was purely pg18↔pg16 timestamptz rendering.) **Existing audit reports and lead categorization are unaffected.**
+
+### 4.4 `ingest_reviews` divert-to-review impact — MEASURED
+- **Real-data exposure = 0.** On the representative dataset, every triggering condition is absent: title collisions = 0, keyless messages = 0, desktop rows = 0, aliases = 0. Re-syncing this data would hold **zero** existing Extension messages.
+- **Faithful positive controls** (real `app.identity` functions against the isolated DB, rolled back): name-keyed-vs-verified-same-name → held (correct); keyless-incoming-vs-existing-keyed look-alike → held; extension-call-vs-desktop-call ≤2 min → held; `hold()` creates exactly 1 recoverable `ingest_reviews` row and is idempotent on repeat; **negative control** (normal keyed re-sync, no keyless rows present) → **not held**.
+- **Conclusion:** holds fire only on genuine cross-collector ambiguity, route to `ingest_reviews` (recoverable via `/admin/ingest-reviews/summary`, never deleted), and do not affect the normal Extension keyed-message path. For a pure-Extension production DB the only reachable trigger is a name-keyed chat whose title matches a verified-id chat of the same employee.
+
+### 4.5 Regression suite — PASS (no new failures)
+- Full backend suite on the integration branch: **147 passed, 1 skipped, 0 failed**. Main baseline: **147 passed, 1 skipped** — identical. The skip is `test_api.py`'s own data-safety guard (import-order engine binding).
+- `test_api.py` run in isolation: 1 failure (`test_signup_incremental_admin_analytics_and_report_isolation`, line 103) — **also fails identically on main**. Cause: stale assertion expecting a <400 s incremental window while `INCREMENTAL_OVERLAP` is 90 min on both branches. `sync_windows.py` is not in the patch. **Pre-existing, not a patch regression.**
+
+### 4.6 Remaining blockers before production
+1. Rehearsal on an actual **production dump** (this used representative local dev data; no production access here).
+2. Hosted **License Manager public-key JSON** (`CSR_LICENSE_TRUST`) — not provided; Desktop licensing stays fail-closed, Extension unaffected.
+3. `TRUSTED_PROXY_HOPS` verified against the real Railway proxy chain (keep 0 until confirmed).
+4. Explicit **management authorization** to migrate/deploy. (Optional: fix the stale `test_api.py:103` assertion, pre-existing.)
+
+**Status: patch applies cleanly to current production, is internally consistent, passes the full regression suite with no new failures, and its DB migration + backfill are additive, idempotent, and lossless on representative data. The new `ingest_reviews` behavior is correct, recoverable, and holds zero existing Extension messages on representative data. Not yet deploy-ready — blocked on §4.6 (production-dump rehearsal, LM public key, proxy-hop verification, management authorization). Nothing pushed; `main` untouched at `dc3b617`; changes live only on local branch `integration/desktop-phase10-12` (uncommitted).**

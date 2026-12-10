@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Integer, DateTime, Text, ForeignKey, Boolean, UniqueConstraint, LargeBinary, Index
+from sqlalchemy import String, Integer, DateTime, Text, ForeignKey, Boolean, UniqueConstraint, LargeBinary, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
@@ -57,7 +57,11 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = 'messages'
-    __table_args__ = (UniqueConstraint('conversation_id', 'fingerprint', name='uq_message_fingerprint'), Index('ix_message_time', 'timestamp'),)
+    __table_args__ = (UniqueConstraint('conversation_id', 'fingerprint', name='uq_message_fingerprint'), Index('ix_message_time', 'timestamp'),
+                      # CSR Desktop 3.0 Phase 5: one row per WhatsApp message id per conversation, whichever
+                      # collector (extension legacy/bare id, Desktop provider) submitted it first.
+                      Index('uq_message_source_key', 'conversation_id', 'source_key', unique=True,
+                            postgresql_where=text('source_key IS NOT NULL'), sqlite_where=text('source_key IS NOT NULL')),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey('conversations.id'), index=True)
     fingerprint: Mapped[str] = mapped_column(String(64))
@@ -71,6 +75,10 @@ class Message(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     time_quality: Mapped[str] = mapped_column(String(20), default="unknown")
+    # Phase 5 (additive, nullable): canonical bare WhatsApp message id (upper-case) + which collector
+    # created the row ('desktop' = WhatsApp protocol key, direction verified; NULL = extension/legacy).
+    source_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_kind: Mapped[str | None] = mapped_column(String(12), nullable=True)
     conversation: Mapped[Conversation] = relationship(back_populates='messages')
 
 class VoiceAsset(Base):
@@ -120,6 +128,7 @@ class SyncRun(Base):
     status: Mapped[str] = mapped_column(String(25), default='processing')
     initial: Mapped[bool] = mapped_column(Boolean, default=False)
     batches_saved: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str | None] = mapped_column(String(12), nullable=True)  # Phase 5: 'desktop'; NULL = extension
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 class AuditJob(Base):
@@ -152,3 +161,82 @@ class SecurityEvent(Base):
     action: Mapped[str] = mapped_column(String(80))
     subject_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Phase 9 (additive): sanitized authentication source, e.g. "ip=127.0.0.1 ua=Chrome" (no credentials, no full UA)
+    source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+class SyncPermission(Base):
+    """B1 (CSR Desktop 3.0, additive): employee-specific, revocable, sync-only credential.
+
+    Only the SHA-256 hash of the random token is stored. The permission resolves to the
+    employee (never admin), is accepted only on sync endpoints, and is invalidated by
+    expiry, revocation, employee disable/unapprove, or a PASSWORD change (B9: detected via
+    credential_fingerprint; ordinary employee logout / token expiry no longer affects it).
+    """
+    __tablename__ = 'sync_permissions'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    scope: Mapped[str] = mapped_column(String(20), default='sync')
+    issued_by: Mapped[str] = mapped_column(String(120), default='')
+    employee_token_version: Mapped[int] = mapped_column(Integer)  # recorded at issue (audit only since B9)
+    # B9 (additive): SHA-256 of the employee's stored password hash at issue/renew time.
+    credential_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    wa_account_ref: Mapped[str] = mapped_column(String(120), default='')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    renewed_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Phase 6 (additive): when the employee gave the explicit authorization this grant descends from.
+    consent_granted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoke_reason: Mapped[str] = mapped_column(String(60), default='')
+
+
+class ConversationAlias(Base):
+    """Phase 5: verified WhatsApp identifiers (phone JID / @lid / group id) of ONE employee conversation.
+    Never display names. unique(employee_id, alias) => one identifier can never point at two conversations."""
+    __tablename__ = 'conversation_aliases'
+    __table_args__ = (UniqueConstraint('employee_id', 'alias', name='uq_conversation_alias'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey('conversations.id', ondelete='CASCADE'), index=True)
+    alias: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(10))        # pn | lid | group
+    evidence: Mapped[str] = mapped_column(String(30))    # extension_waid | desktop_jid | whatsapp_alt
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class IngestReview(Base):
+    """Phase 5: records held back instead of being merged/inserted unsafely (ambiguous conversation identity,
+    or a message whose identity cannot be proven against an existing id-less row). Recoverable, never deleted."""
+    __tablename__ = 'ingest_reviews'
+    __table_args__ = (UniqueConstraint('employee_id', 'payload_hash', name='uq_ingest_review_payload'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('users.id'), index=True)
+    conversation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str] = mapped_column(String(30))        # conversation_identity | message_identity
+    reason: Mapped[str] = mapped_column(String(300))
+    candidates: Mapped[str] = mapped_column(String(300), default='')
+    source: Mapped[str] = mapped_column(String(12), default='')
+    payload: Mapped[str] = mapped_column(Text)
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(15), default='open')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SyncSourceCheckpoint(Base):
+    """Phase 5: Desktop provider's OWN coverage watermark. The extension keeps sync_checkpoints unchanged,
+    so a scope-limited Desktop run can never move the extension's window past chats it did not collect."""
+    __tablename__ = 'sync_source_checkpoints'
+    employee_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
+    source: Mapped[str] = mapped_column(String(12), primary_key=True)
+    last_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RateLimitCounter(Base):
+    """Phase 8 (additive): fixed-window API rate-limit counters (shared by all backend workers)."""
+    __tablename__ = 'rate_limit_counters'
+    bucket: Mapped[str] = mapped_column(String(200), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
