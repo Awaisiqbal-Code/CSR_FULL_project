@@ -120,3 +120,54 @@ Run strictly in this order. Nothing here touches the live DB except the **read-o
 - **`CSR_LICENSE_TRUST`** hosted public-key JSON (pending — you will send).
 - **Railway proxy-chain** details to set `TRUSTED_PROXY_HOPS` (keep `0` until verified).
 - Written **management authorization** before step 5.
+
+---
+
+## §6 — Production licensing verification (isolated, 2026-12-11)
+
+Verified the integration-branch `installation_credentials.verify()` against the production config. No env var was persisted and the authority **private key was never used or requested** (positive tests use a self-generated throwaway key).
+
+**Key authenticity — PASS.** Env `CSR_LICENSE_TRUST` `kid`/`n`/`e` are **byte-identical** to the downloaded authority JSON (`csr-license-authority.json`); its `origins` = `CSR_BACKEND_PUBLIC_ORIGIN` (`https://csrfullproject-production.up.railway.app`) and `environment` = `production`. JSON parses; RSA public key is well-formed (**modulus 3072-bit**, exponent 65537, base64url round-trips). The authority JSON's fingerprint `5B56-7176-F307-C45A-1890-3A23` therefore applies to the env key by exact-match transitivity. (The fingerprint's own derivation is an LM-internal scheme — not reproducible from the public key locally; 96 hash/encoding combinations tried, none matched. Independent confirmation rests on byte-equality to the signed authority file, which is stronger than re-deriving a label.)
+
+**`verify()` behavior — all PASS:** `enabled`=True; **rejects** a token signed by a non-authority key (real `kid`, wrong signer); **accepts** a well-formed credential signed by the trusted key; **rejects** wrong `backend_origin`, expired `valid_until`, future `issued_at` (>300 s skew), wrong `env`, wrong `kind`, unknown `kid`, revoked `installation_id` (`CSR_REVOKED_INSTALLATIONS`), tampered payload, and malformed input.
+
+**Not affecting existing product — confirmed.** Licensing is consumed only by `sync_permissions.require_service_key`, which gates `/sync-permissions/{issue,renew,revoke}` (Desktop sync-service, `X-Sync-Service-Key`). The Extension's `/sync/start|chats|finish` use employee JWT + rate-limit only — never `require_service_key`. Reporting, AI audit, and lead-categorization modules are untouched (see §4.3/§4.5). The legacy `SYNC_SERVICE_KEY` path still works while configured.
+
+**Remaining live check:** end-to-end positive verification with a **real LM-issued** `csr-backend-credential` (needs an Owner/LM-issued sample token or an LM test-issue endpoint). Local positive tests used a throwaway key, which fully exercises the same `verify()` code path.
+
+---
+
+## §7 — Secure production backup + isolated rehearsal (Windows PowerShell)
+
+Credentials are entered at an interactive prompt (never in chat, args, or history). Replace `<PROD_HOST> <PROD_PORT> <PROD_USER> <PROD_DBNAME>` with the non-secret Railway values; you are prompted only for the password.
+
+```powershell
+# 1) Secure production backup (read-only). Password via prompt -> PGPASSWORD env (not in args/history).
+$pg  = "C:\Program Files\PostgreSQL\18\bin"
+$dir = "$env:USERPROFILE\csr-backups"; New-Item -ItemType Directory -Force $dir | Out-Null
+$out = Join-Path $dir ("prod_{0}.dump" -f (Get-Date -Format yyyyMMdd_HHmmss))
+$env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR((Read-Host -AsSecureString "Production DB password")))
+& "$pg\pg_dump.exe" -h <PROD_HOST> -p <PROD_PORT> -U <PROD_USER> -d <PROD_DBNAME> -Fc --no-owner --no-privileges -f $out
+Remove-Item Env:PGPASSWORD
+(Get-FileHash $out -Algorithm SHA256).Hash; (Get-Item $out).Length    # record for integrity
+& "$pg\pg_restore.exe" --list $out | Measure-Object -Line               # archive readable?
+```
+
+```powershell
+# 2) Restore into an ISOLATED local DB (throwaway container; never production).
+docker exec csr3-postgres psql -U csr3_local -d postgres -c "DROP DATABASE IF EXISTS csr_prod_rehearsal;" -c "CREATE DATABASE csr_prod_rehearsal OWNER csr3_local;"
+& "$pg\pg_restore.exe" --no-owner --no-privileges -h 127.0.0.1 -p 5433 -U csr3_local -d csr_prod_rehearsal $out   # prompts for container pw
+# Count-match vs production (run the same COUNT(*) on prod read-only and compare).
+docker exec csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -tAc "select (select count(*) from users),(select count(*) from conversations),(select count(*) from messages),(select count(*) from audit_jobs),(select count(*) from voice_assets)"
+```
+
+```powershell
+# 3) Migration rehearsal on the isolated copy: 01 -> 02 -> 03(loop) -> 01.
+docker exec -i csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -v ON_ERROR_STOP=1 -f - < phase12\01-preflight.sql
+docker exec -i csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -v ON_ERROR_STOP=1 -f - < phase12\02-migration.sql
+$max = docker exec csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -tAc "select coalesce(max(id),0) from messages"
+for ($lo=0; $lo -lt [int]$max; $lo+=20000) { docker exec -i csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -v ON_ERROR_STOP=1 -v lo=$lo -v hi=($lo+20000) -f - < phase12\03-backfill.sql }
+docker exec -i csr3-postgres psql -U csr3_local -d csr_prod_rehearsal -f - < phase12\01-preflight.sql   # confirm counts unchanged, source_key filled, index valid
+```
+
+Production migration (step 5 in §5) stays **blocked** until these pass on a real production dump and management gives written approval. Keep the step-1 dump as the rollback.
