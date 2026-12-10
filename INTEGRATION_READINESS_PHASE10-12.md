@@ -190,3 +190,33 @@ Read-only backup of the live Railway DB (`railway`, PG 18.6, user `csr_ro`, read
 - **Interpretation:** these are legacy duplicates — the same contact captured before `@lid` was readable (name key) and after (verified id). Those 2,218 messages are **already stored and remain in reports**; the migration changes nothing about them. The hold only affects a *future re-sync of a name-keyed chat that still has no readable id AND collides with a same-name verified chat*, diverting that payload to `ingest_reviews` (recoverable via `/admin/ingest-reviews/summary`, never merged or deleted). With extension v3.0.27 reading `@lid`, most such chats now sync under their verified conversation, so the realistic ongoing hold rate is below this 318 upper bound. **No data loss; management should decide whether to also run a one-time reconciliation of these duplicate pairs (separate from this migration).**
 
 **Net:** backup, restore, additive migration, backfill and idempotency all verified on real production data with zero data loss; the only behavioral consideration is the 318 legacy name/verified duplicate pairs surfacing to the review queue on future name-keyed re-syncs. Production migration remains blocked pending management approval.
+
+---
+
+## §9 — Final production deployment checklist (approved to document; nothing deployed)
+
+**A. Branch & scripts — VERIFIED.** `integration/desktop-phase10-12` @ `44fd5d8`; `main` = `dc3b617`. 10 code files (6 modified + 4 new) + `phase12/01-preflight.sql`, `02-migration.sql`, `03-backfill.sql`, `04-postcheck.sql`. Regression parity 147/147 (done; not re-run).
+
+**B. Production env vars** (preserve ALL existing vars/secrets — `DATABASE_URL`, `JWT_SECRET`, AI keys, etc.):
+`CSR_LICENSE_ENV=production`, `CSR_LICENSE_TRUST={…a01…}` (matches prod `/v1/authority`; fingerprint `5B56-7176-F307-C45A-1890-3A23`), `CSR_BACKEND_PUBLIC_ORIGIN=https://csrfullproject-production.up.railway.app`, `CSR_REVOKED_INSTALLATIONS=` (empty), `TRUSTED_PROXY_HOPS=0` (until §C step 6). **`SYNC_SERVICE_KEY` = empty** (enforce signed credentials) after confirming no production service depends on the legacy key. `SYNC_PERMISSION_DAYS`/`SYNC_CONSENT_DAYS` keep defaults (30/90).
+
+**C. Execution order** — `[YOU]` = you perform in Railday/Railway or prod `psql`; all production-affecting steps are manual and approval-gated.
+0. `[YOU]` Record the **current ACTIVE Railway deployment commit SHA** (Deployments tab) as the rollback target — expected `dc3b617`, but confirm the live one.
+1. Encrypted verified backup — DONE (rollback data point).
+2. `[psql]` On production run **`01-preflight → 02-migration → 03-backfill`** (loop 20k to max id) **`→ 04-postcheck`**. Additive; **triggers no Railway deploy**.
+3. `[YOU]` In Railway set/confirm the §B vars and empty `SYNC_SERVICE_KEY`. **Each var change restarts the service on the CURRENT (old) code** — harmless (old code ignores `CSR_LICENSE_*`; Extension unaffected).
+4. `[YOU]` Merge `integration/desktop-phase10-12` → `main` and push → **Railway auto-builds + deploys** the new code, which boots with the §B vars already set.
+5. `[YOU]` Smoke test: Extension sync; Admin Portal; one AI audit + report; `GET /admin/ingest-reviews/summary`.
+6. `[YOU]` `GET /admin/diagnostics/proxy-chain`, compare `forwarded_for` to your known public IP, set `TRUSTED_PROXY_HOPS` to the trailing-hop count, redeploy.
+
+**D. Railway auto-deploy awareness.** Pushing to `main` triggers a build+deploy; **every env-var change triggers a restart/redeploy**; the `psql` migration triggers neither. So expect redeploys from step 3 (one per var batch) and step 4 (the code). Do the migration first (no deploy), set vars, then push — so the new code starts with vars present.
+
+**E. Rollback.** `[YOU]` Redeploy the step-0 recorded prior SHA (`dc3b617`) in Railway. Old code **ignores** the new columns/tables, so **no schema rollback is needed**; the additive migration deleted/altered nothing, and the encrypted verified backup exists if ever required. To disable licensing without a rollback, unset `CSR_LICENSE_TRUST` (Extension unaffected).
+
+**F. Legacy identity conflicts (do NOT merge/delete).** 318 name-keyed convs collide with a same-name verified conv: 243 empty, 75 holding 2,218 already-stored messages; `keyless/desktop/alias = 0`. On a future name-keyed re-sync these **divert to `ingest_reviews`**, never merged/deleted; existing data/reports unchanged. Reconciliation deferred; License Manager UI-based backend-origin management deferred.
+
+**G. Held-message recovery (not just counted).** `ingest_reviews` stores the **complete original payload** (`payload` Text) with `reason`, `candidates`, `source`, `status='open'` — "Recoverable, never deleted." `/admin/ingest-reviews/summary` only counts. **Recovery** = read the stored `payload` (the exact JSON the collector sent) and re-ingest it after the identity is resolved (assign the correct conversation). The self-service review/resolve interface is **Phase 7 (not yet built)**; until then recovery is via the stored payload (admin/DB re-submission). No data is lost in the interim, but held chats stay out of reports until resolved.
+
+**H. Compatibility — VERIFIED** (not re-run): Extension `/sync/*` unchanged (employee JWT + rate-limit; licensing gates only Desktop `/sync-permissions`); Admin Portal, AI audit, reporting, lead-categorization untouched; migration additive (content checksums identical).
+
+**Genuine gates before go-live:** (1) explicit management approval; (2) `[YOU]` confirm no prod service uses the legacy `SYNC_SERVICE_KEY` before emptying it; (3) `[YOU]` confirm the live Railway SHA for rollback (step 0); (4) `TRUSTED_PROXY_HOPS` verified post-deploy (keep 0 until then). No other blockers — branch, scripts, licensing key, migration and backup are verified.

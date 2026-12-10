@@ -7,6 +7,6 @@ SELECT to_regclass('sync_permissions') IS NOT NULL AS sync_permissions, to_regcl
 SELECT table_name, column_name FROM information_schema.columns
  WHERE (table_name, column_name) IN (('messages','source_key'),('messages','source_message_id'),('sync_permissions','credential_fingerprint'),
                                      ('sync_permissions','consent_granted_at')) ORDER BY 1, 2;
--- POST-MIGRATION ONLY (the column does not exist before step 3):
-SELECT count(*) FILTER (WHERE source_key IS NULL) AS source_key_null, count(*) AS messages FROM messages;
-SELECT indexname FROM pg_indexes WHERE indexname = 'uq_message_source_key';
+-- Post-migration source_key / index checks moved to 04-postcheck.sql (those columns do not exist
+-- pre-migration, so running them here under ON_ERROR_STOP would fail step 1). Run 01 both before and
+-- after; run 04 only after 02+03.
