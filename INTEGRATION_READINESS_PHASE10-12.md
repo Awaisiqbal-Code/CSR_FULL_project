@@ -220,3 +220,16 @@ Read-only backup of the live Railway DB (`railway`, PG 18.6, user `csr_ro`, read
 **H. Compatibility — VERIFIED** (not re-run): Extension `/sync/*` unchanged (employee JWT + rate-limit; licensing gates only Desktop `/sync-permissions`); Admin Portal, AI audit, reporting, lead-categorization untouched; migration additive (content checksums identical).
 
 **Genuine gates before go-live:** (1) explicit management approval; (2) `[YOU]` confirm no prod service uses the legacy `SYNC_SERVICE_KEY` before emptying it; (3) `[YOU]` confirm the live Railway SHA for rollback (step 0); (4) `TRUSTED_PROXY_HOPS` verified post-deploy (keep 0 until then). No other blockers — branch, scripts, licensing key, migration and backup are verified.
+
+---
+
+## §10 — Production DB migration EXECUTED (2026-12-11)
+
+Run by the operator over the SSH tunnel with `psql -f` as the admin role; approved; rollback point = Railway deployment `3d383be9` / commit `dc3b617` + the verified encrypted DR backup. **Backend code NOT yet deployed** (still `dc3b617`).
+
+- **Preflight (01):** baseline confirmed — 26 users / 19,512 conversations / 133,468 messages; new tables absent; `source_key` absent. No errors.
+- **Migration (02):** CREATE TABLE/ALTER TABLE committed, then `CREATE INDEX CONCURRENTLY` succeeded. 5 new tables + `messages.source_key/source_kind` + `sync_runs.source` + `security_events.source` + `uq_message_source_key`. No errors.
+- **Backfill (03):** 20k-row batches to max id (~154,099), `ON_ERROR_STOP`, resumable. No errors.
+- **Post-check (04):** `source_key_null = 0`, `messages = 133,468`, `source_key_filled = 133,468`, `uq_message_source_key` present and `indisvalid = true`. No errors.
+
+**Result:** additive migration applied to production with zero data loss; the old backend keeps running unaffected (it ignores the new columns/tables). Remaining: Railway env vars → backend code cutover → proxy-hop verification.
